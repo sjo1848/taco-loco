@@ -1,5 +1,5 @@
-import { describe, expect, it } from "vitest";
-import { adminCountPresentation, createCountRequestGate } from "./admin-count-presentation";
+import { afterEach, describe, expect, it, vi } from "vitest";
+import { adminCountPresentation, createCountRequestGate, createLiveCountBatch } from "./admin-count-presentation";
 
 describe("admin counts presentation", () => {
   it("never treats an unknown or failed count as zero, then recovers after retry", () => {
@@ -32,5 +32,37 @@ describe("admin counts presentation", () => {
     const reconcile = gate.next();
     expect(gate.isCurrent(retry)).toBe(false);
     expect(gate.isCurrent(reconcile)).toBe(true);
+  });
+});
+
+describe("live count refresh", () => {
+  afterEach(() => { vi.useRealTimers(); });
+
+  it("groups replayed events without extending the window, then refreshes again for new events", () => {
+    vi.useFakeTimers();
+    const refresh = vi.fn();
+    const batch = createLiveCountBatch(refresh);
+    batch.schedule();
+    vi.advanceTimersByTime(249);
+    for (let i = 0; i < 99; i++) batch.schedule();
+    expect(refresh).not.toHaveBeenCalled();
+    vi.advanceTimersByTime(1);
+    expect(refresh).toHaveBeenCalledTimes(1);
+    batch.schedule();
+    vi.advanceTimersByTime(250);
+    expect(refresh).toHaveBeenCalledTimes(2);
+  });
+
+  it("cancels only the departing board's pending refresh", () => {
+    vi.useFakeTimers();
+    const first = vi.fn();
+    const second = vi.fn();
+    const departing = createLiveCountBatch(first);
+    departing.schedule();
+    createLiveCountBatch(second).schedule();
+    departing.cancel();
+    vi.runAllTimers();
+    expect(first).not.toHaveBeenCalled();
+    expect(second).toHaveBeenCalledTimes(1);
   });
 });
