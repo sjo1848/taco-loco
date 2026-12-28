@@ -105,6 +105,9 @@ export async function applyD1WorkflowActionWith(db: D1Database, input: D1Workflo
   const isNoShow = input.action === "MARK_NO_SHOW";
   const isPaymentReport = input.action === "REPORT_PAYMENT" || input.action === "REJECT_PAYMENT";
   const isRefundRequired = input.action === "REQUIRE_REFUND";
+  if ((isExpiry || isDeliveryConfirmation || isPaymentReport) && input.fromStatus !== "RECEIVED") {
+    throw new Error("D1_WORKFLOW_ACTION_REJECTED");
+  }
   const update = isDeliveryConfirmation
     ? db.prepare(`UPDATE "Order" SET "status" = 'CONFIRMED', "verificationStatus" = 'VERIFIED', "verificationResolvedAt" = ?, "paymentStatus" = 'CONFIRMED', "paymentConfirmedAt" = ?, "confirmedAt" = ?, "updatedById" = ?, "updatedAt" = ? WHERE "id" = ? AND "fulfillment" = 'DELIVERY' AND "status" = ? AND "verificationStatus" = 'PENDING' AND "paymentStatus" IN ('PENDING', 'REPORTED')`).bind(now, now, now, input.actorId, now, input.orderId, input.fromStatus)
     : isExpiry
@@ -112,10 +115,10 @@ export async function applyD1WorkflowActionWith(db: D1Database, input: D1Workflo
     : isNoShow
       ? db.prepare(`UPDATE "Order" SET "noShowAt" = ?, "updatedById" = ?, "updatedAt" = ? WHERE "id" = ? AND "fulfillment" = 'PICKUP' AND "status" = ? AND "noShowAt" IS NULL`).bind(now, input.actorId, now, input.orderId, input.fromStatus)
       : isPaymentReport
-        ? db.prepare(`UPDATE "Order" SET "paymentStatus" = ?, "paymentReportedAt" = ?, "updatedById" = ?, "updatedAt" = ? WHERE "id" = ? AND "status" = ? AND ${input.action === "REPORT_PAYMENT" ? '"paymentStatus" = \'PENDING\'' : '"paymentStatus" IN (\'PENDING\', \'REPORTED\')'}`).bind(input.action === "REPORT_PAYMENT" ? "REPORTED" : "REJECTED", now, input.actorId, now, input.orderId, input.fromStatus)
+        ? db.prepare(`UPDATE "Order" SET "paymentStatus" = ?, "paymentReportedAt" = ?, "updatedById" = ?, "updatedAt" = ? WHERE "id" = ? AND "status" = ? AND "fulfillment" = 'DELIVERY' AND ${input.action === "REPORT_PAYMENT" ? '"paymentStatus" = \'PENDING\'' : '"paymentStatus" IN (\'PENDING\', \'REPORTED\')'}`).bind(input.action === "REPORT_PAYMENT" ? "REPORTED" : "REJECTED", now, input.actorId, now, input.orderId, input.fromStatus)
         : db.prepare(`UPDATE "Order" SET "refundStatus" = ?, "refundRequiredAt" = COALESCE("refundRequiredAt", ?), "refundedAt" = CASE WHEN ? = 'REFUNDED' THEN ? ELSE "refundedAt" END, "updatedById" = ?, "updatedAt" = ? WHERE "id" = ? AND "status" = ? AND "refundStatus" = ?`).bind(input.refundStatus, now, input.refundStatus, now, input.actorId, now, input.orderId, input.fromStatus, isRefundRequired ? "NOT_REQUIRED" : "REQUIRED");
   const eventKind = workflowActionEventKind(input.action);
-  const event = db.prepare(`INSERT INTO "OrderEvent" ("id", "sequence", "orderId", "fromStatus", "toStatus", "reason", "kind", "createdAt", "actorId") SELECT ?, COALESCE(MAX("sequence"), 0) + 1, ?, ?, ?, ?, ?, ?, ? FROM "OrderEvent" WHERE changes() = 1`).bind(crypto.randomUUID(), input.orderId, input.fromStatus, isDeliveryConfirmation ? "CONFIRMED" : isExpiry ? "CANCELLED" : input.fromStatus, input.reason, eventKind, now, input.actorId);
+  const event = db.prepare(`INSERT INTO "OrderEvent" ("id", "sequence", "orderId", "fromStatus", "toStatus", "reason", "kind", "createdAt", "actorId") SELECT ?, (SELECT COALESCE(MAX("sequence"), 0) + 1 FROM "OrderEvent"), ?, ?, ?, ?, ?, ?, ? WHERE changes() = 1`).bind(crypto.randomUUID(), input.orderId, input.fromStatus, isDeliveryConfirmation ? "CONFIRMED" : isExpiry ? "CANCELLED" : input.fromStatus, input.reason, eventKind, now, input.actorId);
   const results = await db.batch([update, event]);
   assertBatchSucceeded(results);
   if (Number(results[0]?.meta?.changes ?? 0) !== 1) throw new Error("D1_WORKFLOW_ACTION_REJECTED");

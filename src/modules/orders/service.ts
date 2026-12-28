@@ -335,17 +335,24 @@ export async function applyOrderWorkflowAction(input: unknown, actorId: string) 
   const current = await db.order.findUnique({ where: { id: parsed.orderId } });
   if (!current) throw new AppError("ORDER_NOT_FOUND", "Pedido no encontrado.", 404);
   if (parsed.action === "CONFIRM_PAYMENT_AND_ORDER" && (current.fulfillment !== "DELIVERY" || current.status !== "RECEIVED" || current.verificationStatus !== "PENDING" || !["PENDING", "REPORTED"].includes(current.paymentStatus))) throw new AppError("DELIVERY_CONFIRMATION_NOT_AVAILABLE", "Este delivery no admite confirmar pago y pedido.", 409);
-  if (parsed.action === "EXPIRE_PENDING" && current.verificationStatus !== "PENDING") throw new AppError("ORDER_NOT_PENDING", "El pedido ya no está pendiente.", 409);
+  if (parsed.action === "EXPIRE_PENDING" && (current.status !== "RECEIVED" || current.verificationStatus !== "PENDING")) throw new AppError("ORDER_NOT_PENDING", "El pedido ya no está pendiente.", 409);
   if (parsed.action === "MARK_NO_SHOW" && (current.fulfillment !== "PICKUP" || !["READY", "DELIVERED"].includes(current.status) || current.noShowAt)) throw new AppError("NO_SHOW_NOT_AVAILABLE", "Este pedido no admite no-show.", 409);
-  if (parsed.action === "REPORT_PAYMENT" && (current.fulfillment !== "DELIVERY" || current.paymentStatus !== "PENDING")) throw new AppError("PAYMENT_REPORT_NOT_AVAILABLE", "Este pedido no admite informar pago.", 409);
-  if (parsed.action === "REJECT_PAYMENT" && (current.fulfillment !== "DELIVERY" || !["PENDING", "REPORTED"].includes(current.paymentStatus))) throw new AppError("PAYMENT_REJECT_NOT_AVAILABLE", "Este pedido no admite rechazar pago.", 409);
+  if (parsed.action === "REPORT_PAYMENT" && (current.status !== "RECEIVED" || current.fulfillment !== "DELIVERY" || current.paymentStatus !== "PENDING")) throw new AppError("PAYMENT_REPORT_NOT_AVAILABLE", "Este pedido no admite informar pago.", 409);
+  if (parsed.action === "REJECT_PAYMENT" && (current.status !== "RECEIVED" || current.fulfillment !== "DELIVERY" || !["PENDING", "REPORTED"].includes(current.paymentStatus))) throw new AppError("PAYMENT_REJECT_NOT_AVAILABLE", "Este pedido no admite rechazar pago.", 409);
   if (parsed.action === "REQUIRE_REFUND" && (current.fulfillment !== "DELIVERY" || current.paymentStatus !== "CONFIRMED" || current.status !== "CANCELLED" || current.refundStatus !== "NOT_REQUIRED")) throw new AppError("REFUND_NOT_AVAILABLE", "Este pedido no admite solicitar devolución.", 409);
   if (parsed.action === "MARK_REFUNDED" && current.refundStatus !== "REQUIRED") throw new AppError("REFUND_NOT_REQUIRED", "No hay una devolución pendiente.", 409);
   const reason = parsed.action === "CONFIRM_PAYMENT_AND_ORDER" ? "Pago verificado y pedido confirmado" : parsed.action === "EXPIRE_PENDING" ? "Cierre de jornada: intención pendiente" : parsed.action === "MARK_NO_SHOW" ? "No-show registrado" : parsed.action === "REPORT_PAYMENT" ? "Pago informado para verificación" : parsed.action === "REJECT_PAYMENT" ? "Pago rechazado" : parsed.action === "REQUIRE_REFUND" ? "Devolución manual requerida" : "Devolución manual realizada";
   const refundStatus = parsed.action === "REQUIRE_REFUND" ? "REQUIRED" : parsed.action === "MARK_REFUNDED" ? "REFUNDED" : undefined;
   if (isD1Runtime) {
     const { applyD1WorkflowAction } = await import("@/modules/orders/d1-atomic.worker");
-    await applyD1WorkflowAction({ orderId: parsed.orderId, action: parsed.action, actorId, fromStatus: current.status, refundStatus, reason });
+    try {
+      await applyD1WorkflowAction({ orderId: parsed.orderId, action: parsed.action, actorId, fromStatus: current.status, refundStatus, reason });
+    } catch (error) {
+      if (error instanceof Error && error.message === "D1_WORKFLOW_ACTION_REJECTED") {
+        throw new AppError("ORDER_ACTION_CHANGED", "El pedido cambió mientras aplicabas la acción.", 409);
+      }
+      throw error;
+    }
   } else {
     await db.$transaction(async (tx: { order: typeof db.order; orderEvent: typeof db.orderEvent }) => {
       const now = new Date();

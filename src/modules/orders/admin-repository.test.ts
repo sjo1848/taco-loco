@@ -13,7 +13,7 @@ describe("admin operational reads",()=>{
   const result=await orderRepository.operationalCounts();
   expect(result).toEqual({start:11,preparing:12,ready:13,verification:14,unconfirmed:15,incidents:16,attention:17});
   expect(dbMocks.count).toHaveBeenCalledTimes(7);
-  expect(dbMocks.count.mock.calls.at(-1)?.[0].where.OR).toHaveLength(4);
+  expect(dbMocks.count.mock.calls.at(-1)?.[0].where.OR).toEqual([{status:"RECEIVED"},{refundStatus:"REQUIRED"}]);
   expect(dbMocks.count.mock.calls[0]?.[0].where.status).toBe("CONFIRMED");
  });
  it("uses one conditional aggregate for D1 operational counts without changing count meanings",async()=>{
@@ -23,7 +23,7 @@ describe("admin operational reads",()=>{
   expect(result).toEqual({start:11,preparing:12,ready:13,verification:14,unconfirmed:15,incidents:16,attention:17});
   expect(dbMocks.queryRaw).toHaveBeenCalledTimes(1);
   expect(dbMocks.queryRaw.mock.calls[0]?.[0].join(" ")).toContain('FROM "Order"');
-  expect(dbMocks.queryRaw.mock.calls[0]?.[0].join(" ")).toContain('"refundStatus" = \'REQUIRED\' OR "paymentStatus" = \'REJECTED\'');
+  expect(dbMocks.queryRaw.mock.calls[0]?.[0].join(" ")).toContain(`"refundStatus" = 'REQUIRED' OR ("status" = 'RECEIVED' AND "paymentStatus" = 'REJECTED')`);
   expect(dbMocks.count).not.toHaveBeenCalled();
  });
  it("queries only eligible tickets in oldest-first keyset order and exposes load-more cursor",async()=>{
@@ -41,7 +41,7 @@ describe("admin operational reads",()=>{
   const args=dbMocks.findMany.mock.calls[0]?.[0];
   expect(args.take).toBe(31);
   expect(args.orderBy).toEqual([{createdAt:"desc"},{id:"desc"}]);
-  expect(args.where.OR).toHaveLength(4);
+  expect(args.where.OR).toEqual([{status:"RECEIVED"},{refundStatus:"REQUIRED"}]);
   expect(args.where.createdAt.gte.toISOString()).toBe("2026-11-14T03:00:00.000Z");
   expect(args.where.createdAt.lt.toISOString()).toBe("2026-11-15T03:00:00.000Z");
   expect(page.orders).toHaveLength(30);
@@ -67,8 +67,8 @@ describe("admin operational reads",()=>{
   dbMocks.count.mockResolvedValueOnce(105).mockResolvedValueOnce(96).mockResolvedValueOnce(32).mockResolvedValueOnce(7).mockResolvedValueOnce(9).mockResolvedValueOnce(98);
   const counts=await orderRepository.attentionCounts("verification",new Date("2026-11-14T16:00:00Z"));
   expect(counts).toEqual({all:105,verification:96,unconfirmed:32,incidents:7,buckets:{today:9,previous:98}});
-  expect(dbMocks.count.mock.calls.at(-2)?.[0].where).toEqual({verificationStatus:"PENDING",createdAt:{gte:new Date("2026-11-14T03:00:00.000Z"),lt:new Date("2026-11-15T03:00:00.000Z")}});
-  expect(dbMocks.count.mock.calls.at(-1)?.[0].where).toEqual({verificationStatus:"PENDING",createdAt:{lt:new Date("2026-11-14T03:00:00.000Z")}});
+  expect(dbMocks.count.mock.calls.at(-2)?.[0].where).toEqual({status:"RECEIVED",verificationStatus:"PENDING",createdAt:{gte:new Date("2026-11-14T03:00:00.000Z"),lt:new Date("2026-11-15T03:00:00.000Z")}});
+  expect(dbMocks.count.mock.calls.at(-1)?.[0].where).toEqual({status:"RECEIVED",verificationStatus:"PENDING",createdAt:{lt:new Date("2026-11-14T03:00:00.000Z")}});
  });
  it("uses one D1 aggregation for attention and binds Buenos Aires day boundaries",async()=>{
   dbMocks.isD1Runtime=true;

@@ -45,12 +45,13 @@ try {
     rows.push([`historic-${String(index).padStart(3, "0")}`, 9000 + index, "RECEIVED", "PICKUP", "PENDING", "PENDING", "NOT_REQUIRED", `Sintético ${index}`, 1000, createdAt]);
   }
   rows.push(["current-new-999", 9999, "RECEIVED", "PICKUP", "PENDING", "PENDING", "NOT_REQUIRED", "Pedido sintético nuevo", 2500, new Date(businessDayStartDate.getTime() + 10 * 60 * 60 * 1000).toISOString()]);
+  rows.push(["cancelled", 10000, "CANCELLED", "DELIVERY", "PENDING", "REJECTED", "NOT_REQUIRED", "Cancelado", 2500, businessDayStart]);
   const insertSql = rows.map((row) => `INSERT INTO "Order" VALUES (${row.map(escapeSql).join(",")});`).join("\n");
   const insertPath = join(root, "seed.sql");
   writeFileSync(insertPath, insertSql);
   runD1(["--file", insertPath]);
 
-  const attentionWhere = "(verificationStatus='PENDING' OR status='RECEIVED' OR refundStatus='REQUIRED' OR paymentStatus='REJECTED')";
+  const attentionWhere = "(status='RECEIVED' OR refundStatus='REQUIRED')";
   const today = runSql(`SELECT orderNumber,createdAt FROM "Order" WHERE ${attentionWhere} AND createdAt >= '${businessDayStart}' AND createdAt < '${nextBusinessDayStart}' ORDER BY createdAt DESC,id DESC LIMIT 31`);
   const oldCount = runSql(`SELECT COUNT(*) AS count FROM "Order" WHERE ${attentionWhere} AND createdAt < '${businessDayStart}'`)[0].count;
   if (today.length !== 1 || today[0].orderNumber !== 9999) throw new Error("Current-day new order was not isolated in the priority page.");
