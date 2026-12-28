@@ -1,3 +1,4 @@
+import { isD1Runtime } from "@/lib/runtime";
 import { AppError } from "@/lib/errors";
 import { getActiveAdminSessionHash, isAdminSessionHashActive } from "@/modules/auth/session";
 import { orderRepository } from "@/modules/orders/repository";
@@ -28,7 +29,7 @@ function parseCursor(value: string | null) {
   try { return BigInt(value); } catch { return BigInt(0); }
 }
 
-function serializeOrder(order: Awaited<ReturnType<typeof orderRepository.findForLiveEvent>>): OrderSnapshot {
+function serializeOrder(order: Omit<OrderSnapshot, "createdAt"> & { createdAt: Date }): OrderSnapshot {
   return {
     id: order.id,
     orderNumber: order.orderNumber,
@@ -62,8 +63,11 @@ export async function GET(request: Request) {
 
   const url = new URL(request.url);
   const requestedCursor = request.headers.get("last-event-id") ?? url.searchParams.get("after");
+  const reader = isD1Runtime
+    ? (await import("@/modules/orders/live-reader.worker")).liveReader
+    : orderRepository;
   let cursor: bigint;
-  try { cursor = requestedCursor === null ? await orderRepository.latestEventSequence() : parseCursor(requestedCursor); }
+  try { cursor = requestedCursor === null ? await reader.latestEventSequence() : parseCursor(requestedCursor); }
   catch { return new Response("Internal Server Error", { status: 500 }); }
   const encoder = new TextEncoder();
   let stopStream = () => {};
@@ -119,7 +123,7 @@ export async function GET(request: Request) {
         const sequence = notification.sequence;
         if (sequence <= lastSent) return;
         try {
-          const order = await orderRepository.findForLiveEvent(notification.orderId);
+          const order = await reader.findForLiveEvent(notification.orderId);
           if (!await ensureSession()) return;
           if (!closed) controller.enqueue(encoder.encode(sseEvent("order", { order: serializeOrder(order) }, sequence)));
         } catch (error) {
@@ -138,12 +142,18 @@ export async function GET(request: Request) {
           // resume after its last observed sequence instead of starting at
           // the newest event and skipping writes made while disconnected.
           controller.enqueue(encoder.encode(sseEvent("ready", { cursor: cursor.toString() }, cursor)));
-          const replay = await orderRepository.eventsAfter(cursor);
-          for (const event of replay) await sendNotification(event);
+          const replay = await reader.eventsAfter(cursor);
+          for (const event of replay) {
+            if (closed) return;
+            await sendNotification(event);
+          }
           while (!closed) {
             if (Date.now() - lastSessionCheck >= SESSION_RECHECK_MS && !await ensureSession()) break;
-            const events = await orderRepository.eventsAfter(lastSent, 100);
-            for (const event of events) await sendNotification(event);
+            const events = await reader.eventsAfter(lastSent, 100);
+            for (const event of events) {
+              if (closed) return;
+              await sendNotification(event);
+            }
             await new Promise<void>((resolve) => setTimeout(resolve, POLL_INTERVAL_MS));
           }
         } catch (error) {
