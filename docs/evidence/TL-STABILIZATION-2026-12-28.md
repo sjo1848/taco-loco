@@ -42,3 +42,10 @@ La prueba operativa corta el replay al ID 5, reanuda por parámetro y Last-Event
 La consulta de despliegues de Cloudflare confirmó el 100 % en la versión `7e632189-9771-4607-8f11-18cfeb3c435b` de staging del 25/11. El [registro de activación](https://github.com/sjo1848/taco-loco/issues/47#issuecomment-7167191968) la vincula a la base integrada. La lectura del build automático y sus logs devolvió 403 (12004). El despliegue activo y el check de Workers Builds son controles separados.
 
 Antes de habilitar el piloto deben quedar registrados la revisión independiente y de integración, la cuenta operativa y recuperación (#12), la aprobación de staging, pruebas con dos operadores y observación de 5xx (#93), validación de Google y WhatsApp físico con retorno y alternativa manual (#4), aceptación administrativa y general (#62 y #47). Producción continúa sin autorización.
+
+## Controles complementarios
+
+- [#114](https://github.com/sjo1848/taco-loco/actions/runs/52219996118), [#115](https://github.com/sjo1848/taco-loco/actions/runs/52220001699) y [#116](https://github.com/sjo1848/taco-loco/actions/runs/52220005848) pasaron el job quality en sus respectivas ramas.
+- En la repetición local con el código de da232b5, la acción obsoleta devolvió D1_WORKFLOW_ACTION_REJECTED sin agregar eventos en Miniflare, con y sin historial. La secuencia 1 original se conservó. Se comprobaron el corte tras ID 5, la entrega de 6 a 13 en las dos sesiones, un alta nueva y la revocación.
+- Chromium pasó 18 escenarios de seguimiento y el control HTTP, incluidos espera agotada y recuperación 500 → 204. La suite de compra registró cuatro referencias y cuatro eventos de creación, sin violaciones FK.
+- La [primera corrida de la entrega final](https://github.com/sjo1848/taco-loco/actions/runs/52220258210) completó el dry-run y operaciones. Falló al instalar Chromium porque Playwright 1.56.1 no admite Ubuntu 26.04. Se fija el runner en Ubuntu 24.04 manteniendo las pruebas.
