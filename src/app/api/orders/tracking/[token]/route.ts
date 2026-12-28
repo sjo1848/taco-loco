@@ -1,7 +1,7 @@
 import { NextResponse } from "next/server";
 import { orderRepository } from "@/modules/orders/repository";
 import { isPublicTrackingToken } from "@/modules/orders/tracking-token";
-import { buildPublicOrderTracking, publicTrackingCursor } from "@/modules/orders/public-tracking";
+import { buildPublicOrderTracking } from "@/modules/orders/public-tracking";
 
 const headers = { "Cache-Control": "no-store", "Referrer-Policy": "no-referrer", "X-Robots-Tag": "noindex, nofollow, noarchive" };
 const notFound = () => new NextResponse(null, { status: 404, headers });
@@ -13,8 +13,7 @@ export async function GET(request: Request, context: { params: Promise<{ token: 
   const order = await orderRepository.findByTrackingToken(token);
   if (!order) return notFound();
   const after = new URL(request.url).searchParams.get("after");
-  const latest = await orderRepository.latestEventSequenceForOrder(order.id);
-  const currentCursor = await publicTrackingCursor(token, latest);
-  if (shouldCheckTrackingCursor(after) && after === currentCursor) return new NextResponse(null, { status: 204, headers });
-  return NextResponse.json(await buildPublicOrderTracking(order, token), { headers });
+  const payload = await buildPublicOrderTracking(order, token);
+  if (shouldCheckTrackingCursor(after) && after === payload.version) return new NextResponse(null, { status: 204, headers });
+  return NextResponse.json(payload, { headers });
 }

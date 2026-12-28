@@ -157,16 +157,15 @@ export const orderRepository = {
     return db.orderEvent.findMany({ where: { sequence: { gt: sequence } }, orderBy: { sequence: "asc" }, take, select: { sequence: true, orderId: true } });
   },
 
-  async latestEventSequenceForOrder(orderId: string) {
-    const event = await db.orderEvent.findFirst({ where: { orderId }, orderBy: { sequence: "desc" }, select: { sequence: true } });
-    return event?.sequence ?? BigInt(0);
-  },
-
   async hasEventAfter(orderId: string, sequence: bigint) {
     return Boolean(await db.orderEvent.findFirst({ where: { orderId, sequence: { gt: sequence } }, select: { id: true } }));
   },
 
   async findByTrackingToken(token: string) {
+    if (isD1Runtime) {
+      const { readTrackingOrder } = await import("./tracking-reader.worker");
+      return readTrackingOrder(token);
+    }
     return db.order.findUnique({ where: { publicTrackingToken: token }, include: { lines: true, events: { orderBy: { sequence: "asc" } } } });
   },
 

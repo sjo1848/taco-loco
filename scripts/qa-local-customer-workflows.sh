@@ -65,6 +65,11 @@ WITH orders(n, token, status) AS (
 )
 INSERT INTO "Order" (id,orderNumber,status,fulfillment,source,verificationStatus,subtotalAmount,totalAmount,publicTrackingToken,createdAt,updatedAt)
 SELECT 'rel-01-' || n,n,status,'PICKUP','PUBLIC_MENU','VERIFIED',1200,1200,token,CURRENT_TIMESTAMP,CURRENT_TIMESTAMP FROM orders;
+INSERT INTO OrderLine (id,orderId,productName,unitPriceAmount,quantity,modifiersSnapshot,note)
+VALUES ('rel-line-80','rel-01-80','Taco',600,2,'[{"group":"Salsa","option":"Suave","internal":"private-qa"}]','private-qa');
+INSERT INTO OrderEvent (id,sequence,orderId,toStatus,kind,reason)
+VALUES ('rel-confirm',10,'rel-01-80','CONFIRMED','STATUS_TRANSITION','private-qa'),
+       ('rel-create',2,'rel-01-80','RECEIVED','ORDER_CREATED',NULL);
 UPDATE "Order" SET publicTrackingToken='vvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvv' WHERE id='aaaaaaaa-1111-4111-8111-111111111114';
 SQL
 fi
