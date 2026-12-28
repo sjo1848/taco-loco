@@ -59,7 +59,7 @@ export function OrderTracking({ initial, privateOrderId, children }: { initial: 
       const controller = new AbortController();
       requestController.current = controller;
       try {
-        const response = await fetch(`${endpoint}?after=${encodeURIComponent(currentTracking.current.version)}`, { cache: "no-store", signal: AbortSignal.any([controller.signal, AbortSignal.timeout(8_000)]) });
+        const response = await fetch(`${endpoint}?after=${encodeURIComponent(currentTracking.current.version)}`, { cache: "no-store", referrerPolicy: "no-referrer", signal: AbortSignal.any([controller.signal, AbortSignal.timeout(8_000)]) });
         if (cancelled || controller.signal.aborted || requestGeneration !== generation) return;
         if (privateOrderId && (response.status === 401 || response.status === 404)) {
           accessLost = true;
