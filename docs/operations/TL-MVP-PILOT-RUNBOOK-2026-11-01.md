@@ -4,10 +4,10 @@ Scope: existing staging/pilot procedure. Production remains `NOT_AUTHORIZED`.
 
 ## Opening
 
-1. Confirm the Worker URL and `/api/health` return successfully.
+1. Run the [staging preflight](TL-STAGING-PREFLIGHT.md). Confirm the Worker URL and `/api/health` return successfully.
 2. Open `/admin/orders` with the staging operator account.
 3. Check `MenuSettings`: accepting orders, business hours/status, WhatsApp number, currency, delivery enabled and delivery fee.
-4. Review all seven categories, published products, prices, availability, modifiers and representative image paths before opening.
+4. Compare active and visible categories with the approved menu. Review published products, prices, availability, modifiers and representative image paths before opening.
 5. Confirm WhatsApp is available on the operator device and the configured number is correct.
 6. Record the opening time and operator.
 

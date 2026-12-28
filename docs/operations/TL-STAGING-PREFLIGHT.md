@@ -1,0 +1,44 @@
+# Verificación de staging antes del piloto
+
+Usar el árbol de la aplicación que se quiere verificar. La prueba pública siempre apunta al Worker de staging y no despliega el árbol local. Las comprobaciones no habilitan producción.
+
+## Empaquetado y regresión local
+
+Con Node 22 y pnpm 11, ejecutar desde la raíz de Taco Loco.
+
+```sh
+git rev-parse HEAD
+pnpm install --frozen-lockfile
+pnpm db:generate
+pnpm db:generate:d1
+node --test scripts/qa-staging-package.test.mjs
+pnpm build:vinext
+TACO_QA_OPERATIONS=1 bash scripts/qa-local-customer-workflows.sh
+pnpm qa:staging:package
+```
+
+La regresión inicia dos sesiones con el login normal contra una D1 local descartable. Comprueba el historial, la devolución manual simulada, la recuperación del stream después de un corte y la revocación de ambas sesiones. No necesita credenciales de operadores reales.
+
+El último comando requiere una sesión de Wrangler con permiso de lectura sobre el Worker de staging. Lee el despliegue al 100 %, compara la identidad de D1, los bindings y la compatibilidad del runtime. Copia sólo las dos variables públicas de Google a una configuración temporal privada junto al build, ejecuta un dry-run y elimina el archivo. No imprime sus valores. Si existe un despliegue dividido, cambia la versión durante el control o difiere la configuración esperada, detener la verificación y revisar el despliegue. No usar la D1 local de la configuración raíz para desplegar.
+
+## Control público después de una activación autorizada
+
+```sh
+pnpm exec playwright install chromium firefox
+pnpm qa:staging:assets
+```
+
+Desde sesiones limpias, el control abre el menú, la cuenta pública y el login administrativo a 390 px. Sólo admite lecturas del origen de staging. Verifica las descargas de scripts y estilos, excepciones de página, respuestas 5xx y el primer clic en Agregar. Registra los nombres de los recursos fallidos, el estado y el Ray ID cuando existen. Una respuesta de caché puede no generar una invocación observable en Tail. Una prueba posterior satisfactoria no descarta un incidente registrado en la primera carga.
+
+Revisar los títulos repetidos con el responsable de catálogo. No eliminar productos ni pedidos durante el control. El script `qa:staging` tiene un alcance diferente y puede crear un pedido.
+
+## Evidencia del 28 de diciembre de 2026
+
+La aplicación `3233b8631c0c9d4054a2cedb227c64e730fc418c` estaba activa en la versión `e114e4ad-835a-4dd9-bc63-acf08bb418dd`. El dry-run produjo 1251,31 KiB gzip. Las seis páginas probadas entre los dos navegadores cargaron 82 scripts y 14 hojas de estilo sin fallos. Las dos sesiones abrieron la ficha de producto. La prueba inicial usaba inactividad total de la red y agotó la espera en dos páginas de Chromium. El control final espera los recursos de scripts y estilos y falla cuando quedan descargas pendientes.
+
+- Hay ocho categorías activas y siete visibles. Tragos no tiene productos publicados. Se observaron 27 productos publicados y 26 disponibles. Anchopizza figura agotada.
+- Las dos fichas de Papas fritas tienen el mismo precio de ARS 15.000, sin imagen, opciones ni líneas de pedido asociadas. Ambas aparecen en Chromium y Firefox. El responsable debe decidir si conservar las dos variantes.
+- Se encontraron 53 pedidos recibidos con más de 24 horas. De ellos, 46 tenían verificación pendiente y 7 estaban verificados. Cada pedido tenía al menos un evento. Revisar estos datos antes de interpretar los tiempos y contadores del piloto.
+- D1 Time Travel devolvió un marcador. No se hizo una restauración remota. La consulta de Workers Builds siguió respondiendo 403 con código 12004.
+
+Véanse el [registro de activación y reversión](../evidence/TL-STAGING-3233B86-2026-12-28.md) y la [operación diaria](TL-MVP-PILOT-RUNBOOK-2026-11-01.md). La aprobación de WhatsApp físico, Google real, dos operadores en staging y la aceptación comercial siguen pendientes.

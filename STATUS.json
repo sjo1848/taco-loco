@@ -14,7 +14,17 @@
   "catalogSource": "sjo1848/taco-loco-foodtrack@a9a9e2c1c70d2a654f7d6b181bf2b18778b49f48/prisma/seed.ts",
   "catalogExpectedCategories": 7,
   "catalogExpectedProducts": 31,
-  "catalogParity": "STAGING_CATALOG_PARITY_PASS",
+  "catalogParity": "REVALIDATION_PENDING",
+  "catalogBaselineAsOf": "2026-09-13",
+  "catalogObserved": {
+    "asOf": "2026-12-28",
+    "activeCategories": 8,
+    "visibleCategories": 7,
+    "publishedProducts": 27,
+    "availableProducts": 26,
+    "repeatedTitles": ["Papas fritas"],
+    "evidence": "docs/operations/TL-STAGING-PREFLIGHT.md"
+  },
   "catalogParityEvidence": "docs/evidence/TL-STAGING-CATALOG-PARITY-2026-09-13.md",
   "catalogFinalCategories": 7,
   "catalogFinalPublishedProducts": 31,
