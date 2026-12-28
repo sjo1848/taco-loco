@@ -6,16 +6,16 @@ Status: MVP_PILOT_BLOCKED
 Active contract: Staging acceptance (#4, #12, #47, #62, #93)
 Brand visual candidate: `23c1a6622f0b91d3a0ca2a95b0585a01acaef27c` (historical validated baseline)
 Execution HEAD: resolve dynamically with `git rev-parse HEAD`.
-Code and QA candidate: `3233b8631c0c9d4054a2cedb227c64e730fc418c`
+Code and QA candidate: `c668f78c29e24489ee26afc78c200549a8c31391`
 Frozen source: `sjo1848/taco-loco-foodtrack@a9a9e2c1c70d2a654f7d6b181bf2b18778b49f48`
 Production: `NOT_AUTHORIZED`
 
 ## Stabilization · 2026-12-28
 
-- PRs #113 through #118 are integrated on `rework/tl-order-tracking-return-p0`. The tested application SHA is `3233b8631c0c9d4054a2cedb227c64e730fc418c`. Main retains its own DICS workflows.
-- Staging runs version `e114e4ad-835a-4dd9-bc63-acf08bb418dd` at 100% in deployment `95247261-ba3b-4946-a7fb-334e507bb0b4`. [Release checks and rollback](docs/evidence/TL-STAGING-3233B86-2026-12-28.md).
-- GitHub quality passed. Automatic Workers Builds failed. Public staging checks passed on repeat after two initial script 404s. Two authenticated operators, real Google accounts, physical WhatsApp and pilot signoff remain open.
-- The [staging preflight](docs/operations/TL-STAGING-PREFLIGHT.md) records public asset checks, the repeated Papas fritas listing and the historical backlog. Confirm catalog decisions before pilot acceptance.
+- PRs #113 through #121 are integrated on `rework/tl-order-tracking-return-p0`. The live staging app is `c668f78c29e24489ee26afc78c200549a8c31391`. Main retains its own DICS workflows.
+- Staging runs Worker `53ffd861-8451-46f3-a6bd-746944e436e7` at 100% in deployment `28762788-a0f3-410c-90f1-bc6e2389fdea`. [Staging verification and rollback](docs/evidence/TL-STAGING-C668F78-2026-12-28.md).
+- Two independent temporary operators completed a synthetic pickup test in staging, including SSE replay and revocation. Both users are inactive with zero sessions. The test order is cancelled. The newer duplicate Papas fritas listing is unpublished.
+- GitHub quality passed for #121. Automatic Workers Builds failed. Provider diagnostics, sustained load, historical 5xx, real Google sessions, physical WhatsApp, operator UX and business acceptance remain open. Use the [staging preflight](docs/operations/TL-STAGING-PREFLIGHT.md) before the supervised pilot.
 - The dated entries below describe earlier candidates. Their acceptance results apply only to those versions.
 
 ## Issue #47 — S6–S8 staging release candidate — 2026-11-06
