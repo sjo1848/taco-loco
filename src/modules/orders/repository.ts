@@ -30,10 +30,12 @@ function adminSearch(query?: string) {
 }
 
 function attentionWhere(kind: AttentionKind) {
-  return kind === "verification" ? { verificationStatus: "PENDING" as const }
-    : kind === "unconfirmed" ? { status: "RECEIVED" as const }
-    : kind === "incidents" ? { OR: [{ refundStatus: "REQUIRED" as const }, { paymentStatus: "REJECTED" as const }] }
-    : { OR: [{ verificationStatus: "PENDING" as const }, { status: "RECEIVED" as const }, { refundStatus: "REQUIRED" as const }, { paymentStatus: "REJECTED" as const }] };
+  const received = { status: "RECEIVED" as const };
+  const incidents = [{ refundStatus: "REQUIRED" as const }, { ...received, paymentStatus: "REJECTED" as const }];
+  if (kind === "verification") return { ...received, verificationStatus: "PENDING" as const };
+  if (kind === "unconfirmed") return received;
+  if (kind === "incidents") return { OR: incidents };
+  return { OR: [received, { refundStatus: "REQUIRED" as const }] };
 }
 
 const operationalOrderSelect = {
@@ -71,10 +73,10 @@ function operationalCountsD1() {
       COALESCE(SUM(CASE WHEN "status" = 'CONFIRMED' AND "verificationStatus" = 'VERIFIED' AND "paymentStatus" IN ('NOT_REQUIRED', 'CONFIRMED') THEN 1 ELSE 0 END), 0) AS "start",
       COALESCE(SUM(CASE WHEN "status" = 'IN_PREPARATION' AND "verificationStatus" = 'VERIFIED' AND "paymentStatus" IN ('NOT_REQUIRED', 'CONFIRMED') THEN 1 ELSE 0 END), 0) AS "preparing",
       COALESCE(SUM(CASE WHEN "status" = 'READY' AND "verificationStatus" = 'VERIFIED' AND "paymentStatus" IN ('NOT_REQUIRED', 'CONFIRMED') THEN 1 ELSE 0 END), 0) AS "ready",
-      COALESCE(SUM(CASE WHEN "verificationStatus" = 'PENDING' THEN 1 ELSE 0 END), 0) AS "verification",
+      COALESCE(SUM(CASE WHEN "status" = 'RECEIVED' AND "verificationStatus" = 'PENDING' THEN 1 ELSE 0 END), 0) AS "verification",
       COALESCE(SUM(CASE WHEN "status" = 'RECEIVED' THEN 1 ELSE 0 END), 0) AS "unconfirmed",
-      COALESCE(SUM(CASE WHEN "refundStatus" = 'REQUIRED' OR "paymentStatus" = 'REJECTED' THEN 1 ELSE 0 END), 0) AS "incidents",
-      COALESCE(SUM(CASE WHEN "verificationStatus" = 'PENDING' OR "status" = 'RECEIVED' OR "refundStatus" = 'REQUIRED' OR "paymentStatus" = 'REJECTED' THEN 1 ELSE 0 END), 0) AS "attention"
+      COALESCE(SUM(CASE WHEN "refundStatus" = 'REQUIRED' OR ("status" = 'RECEIVED' AND "paymentStatus" = 'REJECTED') THEN 1 ELSE 0 END), 0) AS "incidents",
+      COALESCE(SUM(CASE WHEN "status" = 'RECEIVED' OR "refundStatus" = 'REQUIRED' THEN 1 ELSE 0 END), 0) AS "attention"
     FROM "Order"
   `;
 }
@@ -84,23 +86,23 @@ function attentionCountsD1(kind: AttentionKind, start: Date, nextStart: Date) {
   // preserves the existing union semantics without interpolating SQL text.
   return queryD1Raw<AttentionCountRow[]>`
     SELECT
-      COALESCE(SUM(CASE WHEN "verificationStatus" = 'PENDING' OR "status" = 'RECEIVED' OR "refundStatus" = 'REQUIRED' OR "paymentStatus" = 'REJECTED' THEN 1 ELSE 0 END), 0) AS "all",
-      COALESCE(SUM(CASE WHEN "verificationStatus" = 'PENDING' THEN 1 ELSE 0 END), 0) AS "verification",
+      COALESCE(SUM(CASE WHEN "status" = 'RECEIVED' OR "refundStatus" = 'REQUIRED' THEN 1 ELSE 0 END), 0) AS "all",
+      COALESCE(SUM(CASE WHEN "status" = 'RECEIVED' AND "verificationStatus" = 'PENDING' THEN 1 ELSE 0 END), 0) AS "verification",
       COALESCE(SUM(CASE WHEN "status" = 'RECEIVED' THEN 1 ELSE 0 END), 0) AS "unconfirmed",
-      COALESCE(SUM(CASE WHEN "refundStatus" = 'REQUIRED' OR "paymentStatus" = 'REJECTED' THEN 1 ELSE 0 END), 0) AS "incidents",
+      COALESCE(SUM(CASE WHEN "refundStatus" = 'REQUIRED' OR ("status" = 'RECEIVED' AND "paymentStatus" = 'REJECTED') THEN 1 ELSE 0 END), 0) AS "incidents",
       COALESCE(SUM(CASE WHEN "createdAt" >= ${start} AND "createdAt" < ${nextStart} AND
         CASE ${kind}
-          WHEN 'verification' THEN "verificationStatus" = 'PENDING'
+          WHEN 'verification' THEN "status" = 'RECEIVED' AND "verificationStatus" = 'PENDING'
           WHEN 'unconfirmed' THEN "status" = 'RECEIVED'
-          WHEN 'incidents' THEN "refundStatus" = 'REQUIRED' OR "paymentStatus" = 'REJECTED'
-          ELSE "verificationStatus" = 'PENDING' OR "status" = 'RECEIVED' OR "refundStatus" = 'REQUIRED' OR "paymentStatus" = 'REJECTED'
+          WHEN 'incidents' THEN "refundStatus" = 'REQUIRED' OR ("status" = 'RECEIVED' AND "paymentStatus" = 'REJECTED')
+          ELSE "status" = 'RECEIVED' OR "refundStatus" = 'REQUIRED'
         END THEN 1 ELSE 0 END), 0) AS "today",
       COALESCE(SUM(CASE WHEN "createdAt" < ${start} AND
         CASE ${kind}
-          WHEN 'verification' THEN "verificationStatus" = 'PENDING'
+          WHEN 'verification' THEN "status" = 'RECEIVED' AND "verificationStatus" = 'PENDING'
           WHEN 'unconfirmed' THEN "status" = 'RECEIVED'
-          WHEN 'incidents' THEN "refundStatus" = 'REQUIRED' OR "paymentStatus" = 'REJECTED'
-          ELSE "verificationStatus" = 'PENDING' OR "status" = 'RECEIVED' OR "refundStatus" = 'REQUIRED' OR "paymentStatus" = 'REJECTED'
+          WHEN 'incidents' THEN "refundStatus" = 'REQUIRED' OR ("status" = 'RECEIVED' AND "paymentStatus" = 'REJECTED')
+          ELSE "status" = 'RECEIVED' OR "refundStatus" = 'REQUIRED'
         END THEN 1 ELSE 0 END), 0) AS "previous"
     FROM "Order"
   `;
@@ -194,11 +196,11 @@ export const orderRepository = {
       db.order.count({ where: { status: "CONFIRMED", verificationStatus: "VERIFIED", paymentStatus: { in: ["NOT_REQUIRED", "CONFIRMED"] } } }),
       db.order.count({ where: { status: "IN_PREPARATION", verificationStatus: "VERIFIED", paymentStatus: { in: ["NOT_REQUIRED", "CONFIRMED"] } } }),
       db.order.count({ where: { status: "READY", verificationStatus: "VERIFIED", paymentStatus: { in: ["NOT_REQUIRED", "CONFIRMED"] } } }),
-      db.order.count({ where: { verificationStatus: "PENDING" } }),
+      db.order.count({ where: attentionWhere("verification") }),
       db.order.count({ where: { status: "RECEIVED" } }),
-      db.order.count({ where: { OR: [{ refundStatus: "REQUIRED" }, { paymentStatus: "REJECTED" }] } }),
+      db.order.count({ where: attentionWhere("incidents") }),
     ]);
-    return { start, preparing, ready, verification, unconfirmed, incidents, attention: await db.order.count({ where: { OR: [{ verificationStatus: "PENDING" }, { status: "RECEIVED" }, { refundStatus: "REQUIRED" }, { paymentStatus: "REJECTED" }] } }) };
+    return { start, preparing, ready, verification, unconfirmed, incidents, attention: await db.order.count({ where: attentionWhere("all") }) };
   },
   async listOperational(queue: AdminQueue, cursor: AdminOrderCursor | null, take = 30) {
     const state = queue === "start" ? { status: "CONFIRMED" as const } : queue === "preparing" ? { status: "IN_PREPARATION" as const } : { status: "READY" as const };
@@ -231,10 +233,10 @@ export const orderRepository = {
       };
     }
     const [all, verification, unconfirmed, incidents] = await Promise.all([
-      db.order.count({ where: { OR: [{ verificationStatus: "PENDING" }, { status: "RECEIVED" }, { refundStatus: "REQUIRED" }, { paymentStatus: "REJECTED" }] } }),
-      db.order.count({ where: { verificationStatus: "PENDING" } }),
+      db.order.count({ where: attentionWhere("all") }),
+      db.order.count({ where: attentionWhere("verification") }),
       db.order.count({ where: { status: "RECEIVED" } }),
-      db.order.count({ where: { OR: [{ refundStatus: "REQUIRED" }, { paymentStatus: "REJECTED" }] } }),
+      db.order.count({ where: attentionWhere("incidents") }),
     ]);
     const condition = attentionWhere(kind);
     const [today, previous] = await Promise.all([

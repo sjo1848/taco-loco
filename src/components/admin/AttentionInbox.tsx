@@ -16,9 +16,9 @@ const buckets:Array<{id:Bucket;label:string}>=[{id:"today",label:"Nuevos de la j
 const emptyPage=():Page=>({orders:[],cursor:null,loading:false});
 const code=(n:number)=>`TL-${String(n).padStart(4,"0")}`;
 const money=(n:number)=>`$${n.toLocaleString("es-AR")}`;
-function reason(order:Order){const parts=[];if(order.verificationStatus==="PENDING")parts.push("Requiere verificación");if(order.status==="RECEIVED")parts.push("Pedido sin confirmar");if(order.paymentStatus==="REJECTED")parts.push("Pago rechazado");if(order.refundStatus==="REQUIRED")parts.push("Devolución pendiente");return parts.join(" · ")}
-function paymentLabel(order:Order){return order.paymentStatus==="REPORTED"?"Pago informado":order.paymentStatus==="PENDING"?"Pago pendiente":order.paymentStatus==="CONFIRMED"?"Pago confirmado":order.paymentStatus==="REJECTED"?"Pago rechazado":""}
-function isAttention(order:Order,kind:Kind){const cases=[order.verificationStatus==="PENDING",order.status==="RECEIVED",order.refundStatus==="REQUIRED"||order.paymentStatus==="REJECTED"];return kind==="all"?cases.some(Boolean):kind==="verification"?cases[0]:kind==="unconfirmed"?cases[1]:cases[2]}
+function reason(order:Order){const parts=[];if((order.status==="RECEIVED"&&order.verificationStatus==="PENDING"))parts.push("Requiere verificación");if(order.status==="RECEIVED")parts.push("Pedido sin confirmar");if((order.status==="RECEIVED"&&order.paymentStatus==="REJECTED"))parts.push("Pago rechazado");if(order.refundStatus==="REQUIRED")parts.push("Devolución pendiente");return parts.join(" · ")}
+function paymentLabel(order:Order){return order.paymentStatus==="REPORTED"?"Pago informado":order.paymentStatus==="PENDING"?"Pago pendiente":order.paymentStatus==="CONFIRMED"?"Pago confirmado":(order.status==="RECEIVED"&&order.paymentStatus==="REJECTED")?"Pago rechazado":""}
+function isAttention(order:Order,kind:Kind){const cases=[(order.status==="RECEIVED"&&order.verificationStatus==="PENDING"),order.status==="RECEIVED",order.refundStatus==="REQUIRED"||(order.status==="RECEIVED"&&order.paymentStatus==="REJECTED")];return kind==="all"?cases.some(Boolean):kind==="verification"?cases[0]:kind==="unconfirmed"?cases[1]:cases[2]}
 function bucketFor(createdAt:string):Bucket{return businessDateKey(new Date(createdAt))===businessDateKey(new Date())?"today":"previous"}
 
 export function AttentionInbox(){
