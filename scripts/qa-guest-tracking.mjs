@@ -113,9 +113,25 @@ async function caseAt(width, name, scenario) {
 async function headerContract() {
   const context = await browser.newContext();
   try {
-    const tracking = await context.request.get(base + endpoint(80));
-    assert.equal(tracking.status(), 200);
+    // Send the same four lookups as /pedidos concurrently, without client retries.
+    const responses = await Promise.all(codes.map(code => context.request.get(base + endpoint(code), { timeout: 8000 })));
+    const [tracking] = responses;
+    for (const [index, response] of responses.entries()) {
+      assert.equal(response.status(), 200);
+      const order = await response.json();
+      assert.equal(order.orderCode, codeLabel(codes[index]));
+      assert(!JSON.stringify(order).includes("private-qa"));
+      if (index !== 0) {
+        assert.deepEqual(order.lines, []);
+        assert.deepEqual(order.history, []);
+      }
+    }
     const body = await tracking.json();
+    assert.deepEqual(body.lines, [{ name: "Taco", quantity: 2, modifiers: [{ group: "Salsa", option: "Suave" }] }]);
+    assert.deepEqual(body.history.map(event => event.stage), ["WAITING_CONFIRMATION", "CONFIRMED"]);
+    const stale = await context.request.get(base + endpoint(80) + "?after=" + "A".repeat(43));
+    assert.equal(stale.status(), 200);
+    assert.deepEqual(await stale.json(), body);
     const poll = await context.request.get(base + endpoint(80) + "?after=" + body.version);
     assert.equal(poll.status(), 204);
     const missing = await context.request.get(base + "/api/orders/tracking/" + "x".repeat(43));
