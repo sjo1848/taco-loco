@@ -7,7 +7,8 @@ on:
 
 jobs:
   quality:
-    runs-on: ubuntu-latest
+    # Playwright 1.56.1 has no Chromium dependency set for Ubuntu 26.04.
+    runs-on: ubuntu-24.04
     timeout-minutes: 15
     services:
       postgres:
@@ -46,3 +47,11 @@ jobs:
       - run: pnpm test
       - run: pnpm audit --audit-level=high
       - run: pnpm build:vinext
+      - name: Package Worker without deploying
+        run: pnpm exec wrangler deploy --dry-run --config dist/server/wrangler.json
+      - name: Check order actions and SSE recovery on disposable D1
+        run: TACO_QA_OPERATIONS=1 bash scripts/qa-local-customer-workflows.sh
+      - name: Check guest tracking on the local Worker
+        run: |
+          pnpm exec playwright install --with-deps chromium
+          TACO_QA_GUEST_TRACKING=1 bash scripts/qa-local-customer-workflows.sh

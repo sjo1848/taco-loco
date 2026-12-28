@@ -1,14 +1,21 @@
 # Taco Loco — Current Authoritative Project State
-Updated: 2026-11-02
+Updated: 2026-12-28
 Mode: DELIVERY
 Phase: IMPLEMENT / VALIDATE
 Status: MVP_PILOT_BLOCKED
-Active contract: ROADMAP-FINAL-COMPOSITION (`LOCAL_COMPOSED_PASS / STAGING_AUTHORIZATION_REQUIRED`)
+Active contract: Stabilization under review (#47, #93)
 Brand visual candidate: `23c1a6622f0b91d3a0ca2a95b0585a01acaef27c` (historical validated baseline)
 Execution HEAD: resolve dynamically with `git rev-parse HEAD`.
-Application candidate: `1b568a91d0c7f32bdb1b7cf53073265af876edce`
+Code and QA candidate: `da232b52f4623dd19a30349ec079adf16ba30983`
 Frozen source: `sjo1848/taco-loco-foodtrack@a9a9e2c1c70d2a654f7d6b181bf2b18778b49f48`
 Production: `NOT_AUTHORIZED`
+
+## Stabilization · 2026-12-28
+
+- The integration branch is `rework/tl-order-tracking-return-p0` at `5255a8a77a4518756f4e922d3edd445654ec5f4d`. Main retains its own DICS workflows.
+- The last verified staging deployment is `b1cd778c-d452-4194-a6c2-1e463ff86912`, version `7e632189-9771-4607-8f11-18cfeb3c435b` at 100%. [Activation record](https://github.com/sjo1848/taco-loco/issues/47#issuecomment-7167191968).
+- The stabilization changes are pending review and have not been activated. Local checks and remaining gates are in [the stabilization record](docs/evidence/TL-STABILIZATION-2026-12-28.md).
+- The dated entries below describe earlier candidates. Their acceptance results apply only to those versions.
 
 ## Issue #47 — S6–S8 staging release candidate — 2026-11-06
 

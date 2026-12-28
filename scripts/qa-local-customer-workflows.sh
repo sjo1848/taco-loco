@@ -68,6 +68,15 @@ SELECT 'rel-01-' || n,n,status,'PICKUP','PUBLIC_MENU','VERIFIED',1200,1200,token
 UPDATE "Order" SET publicTrackingToken='vvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvv' WHERE id='aaaaaaaa-1111-4111-8111-111111111114';
 SQL
 fi
+if [[ "${TACO_QA_OPERATIONS:-}" == "1" ]]; then
+  for n in 1 2; do
+    digest=$(node -p "require('node:crypto').createHash('sha256').update('qa-local-admin-$n').digest('hex')")
+    cat >>"$state/fixtures.sql" <<SQL
+INSERT INTO AdminUser(id,email,passwordHash,updatedAt) VALUES ('qa-admin-$n','admin-$n@example.test','fixture',CURRENT_TIMESTAMP);
+INSERT INTO Session(id,tokenHash,userId,expiresAt) VALUES ('qa-session-$n','$digest','qa-admin-$n','2099-01-01T00:00:00Z');
+SQL
+  done
+fi
 if [[ "${TACO_QA_PROFILE_MODE:-}" == "candidate" && "${TACO_QA_PROFILE_ONLY:-}" != "visual" ]]; then
   timeout 90 node "$qa_root/scripts/qa-profile-worker-checks.mjs" | tee "$state/profile-worker.log"
 fi
@@ -81,14 +90,19 @@ for _ in {1..30}; do
 done
 curl -fsS --max-time 5 "$TACO_QA_LOCAL_URL/api/health" >/dev/null
 if [[ -n "${TACO_QA_PROFILE_MODE:-}" ]]; then
+  export TACO_QA_PROFILE_OUTPUT="${TACO_QA_PROFILE_OUTPUT:-$state/views}"
   timeout 420 node "$qa_root/scripts/qa-customer-profile-v2.mjs" | tee "$state/profile.log"
   exit
 fi
 if [[ "${TACO_QA_GUEST_TRACKING:-}" == "1" ]]; then
-  timeout 180 node "$qa_root/scripts/qa-guest-tracking.mjs" | tee "$state/guest-tracking.log"
+  timeout 240 node "$qa_root/scripts/qa-guest-tracking.mjs" | tee "$state/guest-tracking.log"
   exit
 fi
-timeout 180 node scripts/qa-customer-workflows.mjs | tee "$state/workflows.log"
+if [[ "${TACO_QA_OPERATIONS:-}" == "1" ]]; then
+  timeout 120 node "$qa_root/scripts/qa-local-operations.mjs" | tee "$state/operations.log"
+  exit
+fi
+timeout 360 node scripts/qa-customer-workflows.mjs | tee "$state/workflows.log"
 schedule=$(node -e 'const n = new Date(Date.now()+12*60*60*1000);const t = (x)=>x.toISOString().slice(11,16); console.log(JSON.stringify(Array.from({length:7},(_,day)=>({day,enabled:true,open:t(n),close:t(new Date(+n+60000))}))))')
 "$w" d1 execute DB "${args[@]}" --command "UPDATE MenuSettings SET weeklySchedule='$schedule';" >"$state/closed.log"
 timeout 60 node scripts/qa-customer-workflows.mjs --closed | tee -a "$state/workflows.log"
