@@ -15,3 +15,21 @@ export function createCountRequestGate() {
     isCurrent: (request: number) => request === latest,
   };
 }
+
+/** SSE can replay many tickets at once. Keep a fixed window so sustained events cannot postpone counts forever. */
+export function createLiveCountBatch(refresh: () => void) {
+  let timer: ReturnType<typeof setTimeout> | undefined;
+  return {
+    schedule() {
+      if (timer !== undefined) return;
+      timer = setTimeout(() => {
+        timer = undefined;
+        refresh();
+      }, 250);
+    },
+    cancel() {
+      clearTimeout(timer);
+      timer = undefined;
+    },
+  };
+}
