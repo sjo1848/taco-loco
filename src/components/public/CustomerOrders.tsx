@@ -128,7 +128,18 @@ async function loadOrderLists(signal: AbortSignal, pages: VisiblePages, validate
   if (active.status === 401) {
     if (!validateGuest) throw new Error("CUSTOMER_SESSION_CHANGED");
     const references = readGuestOrders();
-    const results = await Promise.all(references.map((reference) => readGuestTracking(reference, signal)));
+    // Bound the entire fan-out (including retries) but keep the parent alive
+    // for session revalidation. Only unfinished references become unavailable.
+    const deadline = AbortSignal.timeout(8_000);
+    const trackingSignal = AbortSignal.any([signal, deadline]);
+    const results = await Promise.all(references.map(async (reference): Promise<GuestTrackingResult> => {
+      try { return await readGuestTracking(reference, trackingSignal); }
+      catch (error) {
+        signal.throwIfAborted();
+        if (!deadline.aborted) throw error;
+        return { kind: "unavailable", reference };
+      }
+    }));
     if (references.length) {
       const session = await fetch("/api/customer/auth/session", { cache: "no-store", signal });
       if (session.ok) return loadOrderLists(signal, firstPages, false);
@@ -225,6 +236,7 @@ export function CustomerOrders() {
     request.current?.abort();
     const controller = new AbortController();
     request.current = controller;
+    const loadSignal = AbortSignal.any([controller.signal, AbortSignal.timeout(24_000)]);
     if (bucket && cursor) setLoadingMore(true);
     else {
       setRefreshing(true);
@@ -233,7 +245,7 @@ export function CustomerOrders() {
     setError(false);
     try {
       if (bucket && cursor) {
-        const response = await fetchAccountPage(bucket, controller.signal, cursor);
+        const response = await fetchAccountPage(bucket, loadSignal, cursor);
         if (!response.ok) throw new Error("CUSTOMER_ORDERS_UNAVAILABLE");
         const result: CustomerOrdersResponse = await response.json();
         if (result.viewerId !== viewerId) throw new Error("CUSTOMER_SESSION_CHANGED");
@@ -253,7 +265,7 @@ export function CustomerOrders() {
           };
         });
       } else {
-        const next = await loadOrderLists(controller.signal, visiblePages.current);
+        const next = await loadOrderLists(loadSignal, visiblePages.current);
         if (!controller.signal.aborted) {
           if (next.viewerId !== visiblePages.current.viewerId) visiblePages.current = { ...firstPages, viewerId: next.viewerId };
           setLists(next);
