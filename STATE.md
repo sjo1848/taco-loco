@@ -3,18 +3,18 @@ Updated: 2026-12-28
 Mode: DELIVERY
 Phase: IMPLEMENT / VALIDATE
 Status: MVP_PILOT_BLOCKED
-Active contract: Stabilization under review (#47, #93)
+Active contract: Staging acceptance (#4, #12, #47, #62, #93)
 Brand visual candidate: `23c1a6622f0b91d3a0ca2a95b0585a01acaef27c` (historical validated baseline)
 Execution HEAD: resolve dynamically with `git rev-parse HEAD`.
-Code and QA candidate: `da232b52f4623dd19a30349ec079adf16ba30983`
+Code and QA candidate: `3233b8631c0c9d4054a2cedb227c64e730fc418c`
 Frozen source: `sjo1848/taco-loco-foodtrack@a9a9e2c1c70d2a654f7d6b181bf2b18778b49f48`
 Production: `NOT_AUTHORIZED`
 
 ## Stabilization · 2026-12-28
 
-- The integration branch is `rework/tl-order-tracking-return-p0` at `5255a8a77a4518756f4e922d3edd445654ec5f4d`. Main retains its own DICS workflows.
-- The last verified staging deployment is `b1cd778c-d452-4194-a6c2-1e463ff86912`, version `7e632189-9771-4607-8f11-18cfeb3c435b` at 100%. [Activation record](https://github.com/sjo1848/taco-loco/issues/47#issuecomment-7167191968).
-- The stabilization changes are pending review and have not been activated. Local checks and remaining gates are in [the stabilization record](docs/evidence/TL-STABILIZATION-2026-12-28.md).
+- PRs #113 through #118 are integrated on `rework/tl-order-tracking-return-p0`. The tested application SHA is `3233b8631c0c9d4054a2cedb227c64e730fc418c`. Main retains its own DICS workflows.
+- Staging runs version `e114e4ad-835a-4dd9-bc63-acf08bb418dd` at 100% in deployment `95247261-ba3b-4946-a7fb-334e507bb0b4`. [Release checks and rollback](docs/evidence/TL-STAGING-3233B86-2026-12-28.md).
+- GitHub quality passed. Automatic Workers Builds failed. Public staging checks passed on repeat after two initial script 404s. Two authenticated operators, real Google accounts, physical WhatsApp and pilot signoff remain open.
 - The dated entries below describe earlier candidates. Their acceptance results apply only to those versions.
 
 ## Issue #47 — S6–S8 staging release candidate — 2026-11-06
