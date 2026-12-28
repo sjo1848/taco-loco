@@ -140,6 +140,28 @@ async function announce(page) {
 
 try {
   await headerContract();
+  await caseAt(390, "stalled reference does not suppress other cards", async ({ page, start }) => {
+    const delayed = gate();
+    try {
+      await start({ 80: [async route => {
+        await delayed.promise;
+        await route.continue().catch(() => {});
+      }] });
+      await card(unavailable(page), 80).waitFor();
+      await card(active(page), 81).waitFor();
+      for (const code of [82, 83]) await card(past(page), code).waitFor();
+      await retry(page).click();
+      await complete(page);
+    } finally { delayed.release(); }
+  });
+  await caseAt(390, "successful 204 clears a transient tracking error", async ({ page, change }) => {
+    change({ 80: [500] });
+    await page.goto(base + "/pedido/" + tokens[80]);
+    const message = page.getByText("Estamos intentando actualizar el estado…", { exact: true });
+    await message.waitFor();
+    await page.waitForResponse(r => new URL(r.url()).pathname === endpoint(80) && r.status() === 204, { timeout: 20000 });
+    await message.waitFor({ state: "hidden" });
+  });
   for (const width of [390, 1440]) {
     for (const failure of [500, "network"]) {
       await caseAt(width, `${failure} failure recovers once`, async ({ page, start, counts, times }) => {

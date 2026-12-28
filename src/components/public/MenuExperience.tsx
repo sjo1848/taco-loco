@@ -93,7 +93,7 @@ export function MenuExperience({ menu }: { menu: Menu }) {
   }, [feedback]);
 
   async function refreshOperatingStatus() {
-    const response = await fetch("/api/menu/status", { cache: "no-store" });
+    const response = await fetch("/api/menu/status", { signal: AbortSignal.timeout(8_000), cache: "no-store" });
     if (!response.ok) throw new Error("STATUS_UNAVAILABLE");
     const result = await response.json() as { operatingContext: Menu["settings"]["operatingContext"] };
     setOperatingContext(result.operatingContext);
@@ -599,7 +599,7 @@ export function MenuExperience({ menu }: { menu: Menu }) {
       pendingIntent.current = saved ?? { fingerprint, reference: clientReference, ownerId: customerId };
       setNeedsOrderRecovery(true);
       try { storage?.setItem(checkoutIntentStorageKey, JSON.stringify(pendingIntent.current)); } catch { /* Preserve the in-memory attempt. */ }
-      const response = await fetch("/api/orders/intents", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ ...payload, clientReference, expectedCustomerId: saved?.ownerId === undefined ? customerId : saved.ownerId, recoveryOnly: Boolean(saved && saved.ownerId === undefined) }) });
+      const response = await fetch("/api/orders/intents", { signal: AbortSignal.timeout(15_000), method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ ...payload, clientReference, expectedCustomerId: saved?.ownerId === undefined ? customerId : saved.ownerId, recoveryOnly: Boolean(saved && saved.ownerId === undefined) }) });
       if (!menuMounted.current) { popup?.close(); return; }
       if (!response.ok) {
         const error = await response.json().catch(() => null) as { code?: string; message?: string } | null;

@@ -31,7 +31,7 @@ export function OrderTracking({ initial, privateOrderId, children }: { initial: 
       const token = window.location.pathname.split("/").filter(Boolean).at(-1);
       if (!token) throw new Error("TRACKING_TOKEN_MISSING");
       const endpoint = privateOrderId ? `/api/customer/orders/${encodeURIComponent(privateOrderId)}/tracking` : `/api/orders/tracking/${encodeURIComponent(token)}`;
-      const response = await fetch(`${endpoint}/payment`, { method: "POST", credentials: "same-origin" });
+      const response = await fetch(`${endpoint}/payment`, { method: "POST", credentials: "same-origin", signal: AbortSignal.timeout(12_000) });
       if (privateOrderId && (response.status === 401 || response.status === 404)) setDenied(true);
       else if (response.ok) {
         const result = await response.json() as { reused?: boolean };
@@ -59,7 +59,7 @@ export function OrderTracking({ initial, privateOrderId, children }: { initial: 
       const controller = new AbortController();
       requestController.current = controller;
       try {
-        const response = await fetch(`${endpoint}?after=${encodeURIComponent(currentTracking.current.version)}`, { cache: "no-store", signal: controller.signal });
+        const response = await fetch(`${endpoint}?after=${encodeURIComponent(currentTracking.current.version)}`, { cache: "no-store", referrerPolicy: "no-referrer", signal: AbortSignal.any([controller.signal, AbortSignal.timeout(8_000)]) });
         if (cancelled || controller.signal.aborted || requestGeneration !== generation) return;
         if (privateOrderId && (response.status === 401 || response.status === 404)) {
           accessLost = true;
@@ -74,11 +74,9 @@ export function OrderTracking({ initial, privateOrderId, children }: { initial: 
           currentTracking.current = next;
           setTracking(next);
           if (stageChanged) { setStatusChanged(true); window.setTimeout(() => setStatusChanged(false), 900); }
-          delay.current = nextTrackingPollDelay(delay.current, true);
-          setError(false);
-        }
-        else if (response.status !== 204) throw new Error("TRACKING_FAILED");
-        else delay.current = nextTrackingPollDelay(delay.current, true);
+        } else if (response.status !== 204) throw new Error("TRACKING_FAILED");
+        delay.current = nextTrackingPollDelay(delay.current, true);
+        setError(false);
       } catch { if (cancelled || controller.signal.aborted || requestGeneration !== generation) return; setError(true); delay.current = nextTrackingPollDelay(delay.current, false); }
       finally { if (requestGeneration !== generation) return; inFlight.current = false; requestController.current = null; if (!cancelled && visible.current && canPoll()) schedule(terminalTrackingStages.includes(currentTracking.current.currentStage) ? maxTrackingPollDelay : delay.current, () => poll(true)); }
     };
