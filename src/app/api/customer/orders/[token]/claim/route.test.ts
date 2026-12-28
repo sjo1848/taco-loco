@@ -1,4 +1,4 @@
-import { beforeEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 const mocked = vi.hoisted(() => ({
   findUnique: vi.fn(),
@@ -22,7 +22,11 @@ function request(body: unknown = { confirm: true }, origin = "https://taco.test"
 }
 
 describe("guest order claim route", () => {
-  beforeEach(() => { vi.clearAllMocks(); mocked.isSameOrigin.mockReturnValue(true); mocked.requireCustomer.mockResolvedValue(customer); mocked.findUnique.mockResolvedValue(order); });
+  afterEach(() => { vi.useRealTimers(); });
+  beforeEach(() => {
+    vi.useFakeTimers({ toFake: ["Date"] });
+    vi.setSystemTime(new Date("2026-11-15T00:00:00Z"));
+    vi.clearAllMocks(); mocked.isSameOrigin.mockReturnValue(true); mocked.requireCustomer.mockResolvedValue(customer); mocked.findUnique.mockResolvedValue(order); });
 
   it("requires same-origin and an authenticated customer", async () => {
     mocked.isSameOrigin.mockReturnValue(false);
