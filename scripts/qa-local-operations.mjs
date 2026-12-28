@@ -8,7 +8,33 @@ assert.equal(url.protocol, "http:");
 const base = url.origin;
 const state = process.env.TACO_QA_LOCAL_STATE;
 assert(state?.startsWith("/tmp/"));
-const cookie = n => "taco_loco_session=qa-local-admin-" + n;
+const seed = process.env.TACO_QA_LOGIN_SEED;
+assert(seed);
+const sessions = new Map();
+const cookie = n => sessions.get(n);
+async function checkSession(n, expected) {
+  const response = await fetch(base + "/api/auth/session", {
+    headers: { cookie: cookie(n) }, signal: AbortSignal.timeout(12000),
+  });
+  assert.equal(response.status, expected);
+  const session = await response.json();
+  assert.equal(session.authenticated, expected === 200);
+  if (session.authenticated) assert.equal(session.user.id, "qa-admin-" + n);
+}
+for (const n of [1, 2]) {
+  const response = await fetch(base + "/api/auth/login", {
+    method: "POST", redirect: "error", signal: AbortSignal.timeout(12000),
+    headers: { origin: base, "content-type": "application/json" },
+    body: JSON.stringify({ email: "admin-" + n + "@example.test", password: seed + "-" + n }),
+  });
+  assert.equal(response.status, 200);
+  const session = response.headers.getSetCookie().find(value => value.startsWith("taco_loco_session="));
+  assert(session && /;\s*HttpOnly/i.test(session));
+  sessions.set(n, session.split(";")[0]);
+  await checkSession(n, 200);
+}
+assert(cookie(1) !== cookie(2));
+console.log("PASS independent operator logins and session identities");
 const admin = "/api/admin/orders";
 
 async function request(path, body, status = 200, operator = 1) {
@@ -119,8 +145,16 @@ try {
     method: "POST", headers: { origin: base, cookie: cookie(2) },
   });
   assert.equal(logout.status, 200);
+  await checkSession(2, 401);
+  await checkSession(1, 200);
   await request(next, cancel);
   await expectEvent(streams[1], "session-expired");
   await expectEvent(streams[0], "order", last + 2);
   console.log("PASS revoked session receives no order, other operator stays live");
 } finally { await Promise.all(streams.map(s => s.return())); }
+const signedOut = await fetch(base + "/api/auth/logout", {
+  method: "POST", headers: { origin: base, cookie: cookie(1) }, signal: AbortSignal.timeout(12000),
+});
+assert.equal(signedOut.status, 200);
+await checkSession(1, 401);
+console.log("PASS both logouts invalidate their sessions");

@@ -74,13 +74,16 @@ UPDATE "Order" SET publicTrackingToken='vvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvv
 SQL
 fi
 if [[ "${TACO_QA_OPERATIONS:-}" == "1" ]]; then
-  for n in 1 2; do
-    digest=$(node -p "require('node:crypto').createHash('sha256').update('qa-local-admin-$n').digest('hex')")
-    cat >>"$state/fixtures.sql" <<SQL
-INSERT INTO AdminUser(id,email,passwordHash,updatedAt) VALUES ('qa-admin-$n','admin-$n@example.test','fixture',CURRENT_TIMESTAMP);
-INSERT INTO Session(id,tokenHash,userId,expiresAt) VALUES ('qa-session-$n','$digest','qa-admin-$n','2099-01-01T00:00:00Z');
-SQL
-  done
+  # Disposable local users only. Exercise the actual login API instead of seeding sessions.
+  export TACO_QA_LOGIN_SEED
+  TACO_QA_LOGIN_SEED=$(node -p 'crypto.randomUUID()')
+  node --import tsx --input-type=module >>"$state/fixtures.sql" <<'JS'
+import { hashPassword } from "./src/modules/auth/crypto.ts";
+for (const n of [1, 2]) {
+  const hash = await hashPassword(process.env.TACO_QA_LOGIN_SEED + "-" + n);
+  console.log(`INSERT INTO AdminUser(id,email,passwordHash,updatedAt) VALUES ('qa-admin-${n}','admin-${n}@example.test','${hash}',CURRENT_TIMESTAMP);`);
+}
+JS
 fi
 if [[ "${TACO_QA_PROFILE_MODE:-}" == "candidate" && "${TACO_QA_PROFILE_ONLY:-}" != "visual" ]]; then
   timeout 90 node "$qa_root/scripts/qa-profile-worker-checks.mjs" | tee "$state/profile-worker.log"

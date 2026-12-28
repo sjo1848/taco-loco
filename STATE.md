@@ -15,6 +15,7 @@ Production: `NOT_AUTHORIZED`
 - PRs #113 through #118 are integrated on `rework/tl-order-tracking-return-p0`. The tested application SHA is `3233b8631c0c9d4054a2cedb227c64e730fc418c`. Main retains its own DICS workflows.
 - Staging runs version `e114e4ad-835a-4dd9-bc63-acf08bb418dd` at 100% in deployment `95247261-ba3b-4946-a7fb-334e507bb0b4`. [Release checks and rollback](docs/evidence/TL-STAGING-3233B86-2026-12-28.md).
 - GitHub quality passed. Automatic Workers Builds failed. Public staging checks passed on repeat after two initial script 404s. Two authenticated operators, real Google accounts, physical WhatsApp and pilot signoff remain open.
+- The [staging preflight](docs/operations/TL-STAGING-PREFLIGHT.md) records public asset checks, the repeated Papas fritas listing and the historical backlog. Confirm catalog decisions before pilot acceptance.
 - The dated entries below describe earlier candidates. Their acceptance results apply only to those versions.
 
 ## Issue #47 — S6–S8 staging release candidate — 2026-11-06
