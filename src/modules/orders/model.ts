@@ -64,3 +64,5 @@ export function calculateOrderTotals(lines: Pick<CreateOrderInput["lines"][numbe
 export function formatOrderNumber(orderNumber: number) {
   return `TL-${String(orderNumber).padStart(4, "0")}`;
 }
+
+export const publicMenuOrderNote = "Intención registrada desde el menú. Confirmar recepción por WhatsApp.";

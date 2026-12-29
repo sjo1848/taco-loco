@@ -9,7 +9,7 @@ const baseline = process.argv.includes("--baseline");
 const browser = await chromium.launch({ headless: true });
 const origin = target.origin;
 const menu = "/menu";
-const completedDialog = (page) => page.getByRole("dialog", { name: baseline ? "¡Listo, tu pedido está armado!" : "Pedido registrado" });
+const completedDialog = (page) => page.getByRole("dialog", { name: baseline ? "¡Listo, tu pedido está armado!" : "Falta la confirmación del local" });
 const local = (path) => origin + path;
 const section = (page) => page.getByRole("navigation", { name: "Secciones principales" });
 const go = async (page, path) => { const r = await page.goto(local(path)); assert.equal(r?.status(), 200); };
@@ -47,7 +47,7 @@ async function addTaco(page) {
   await search.fill("sin-resultados-QA");
   await page.getByRole("heading", { name: "QA Taco", exact: true }).waitFor({ state:"hidden" });
   await search.fill("QA Taco");
-  await page.getByRole("article").filter({ has: page.getByRole("heading", { name:"QA Taco", exact:true }) }).getByRole("button",{name:"Agregar",exact:true}).click();
+  await page.getByRole("article").filter({ has: page.getByRole("heading", { name:"QA Taco", exact:true }) }).getByRole("button",{name:baseline ? "Agregar" : "Agregar QA Taco",exact:true}).click();
   const product = page.getByRole("dialog",{name:"QA Taco"});
   await product.getByRole("button",{name:"Picante",exact:true}).click();
   await product.getByRole("button",{name:baseline ? /Agregar al pedido/ : /Agregar al carrito/}).click();
@@ -139,7 +139,7 @@ async function verifyCartClosesAfterEditing(page) {
   console.log(`PASS ${page.viewportSize().width}px: edit save/cancel, required modifier, restored focus, Back/Forward, query, reload and close once`);
 }
 
-const send = (page) => baseline ? page.getByText("Enviar pedido", { exact:true }) : page.getByRole("button", { name:/^Enviar pedido$|^Recuperar intento$/ });
+const send = (page) => baseline ? page.getByText("Enviar pedido", { exact:true }) : page.getByRole("button", { name:/^Continuar en WhatsApp$|^Recuperar intento$/ });
 async function checkout(page) {
   const result = page.waitForResponse(r => new URL(r.url()).pathname === "/api/orders/intents" && r.request().method() === "POST");
   await send(page).click();
@@ -169,7 +169,7 @@ try {
     await addTaco(page);
     await details(page);
     await page.getByText("Fuera de horario",{exact:true}).first().waitFor();
-    assert(await page.getByRole("button",{name:"Enviar pedido",exact:true}).isDisabled());
+    assert(await page.getByRole("button",{name:"Continuar en WhatsApp",exact:true}).isDisabled());
     await c.close();
     console.log("PASS closed hours: catalogue and cart remain available, submission disabled");
   } else {
@@ -179,7 +179,19 @@ try {
   await addTaco(page);
   if (!baseline) await verifyCartClosesAfterEditing(page);
   await details(page);
+  if (!baseline) {
+    await page.getByRole("radio",{name:/Delivery/}).check();
+    await page.getByLabel("Dirección",{exact:true}).fill("Domicilio de prueba");
+    await page.getByLabel("Referencia (opcional)").fill("Piso 1");
+    await page.getByLabel("Titular de la transferencia").fill("Titular de prueba");
+    await page.getByRole("radio",{name:/Retiro/}).check();
+    assert.match(await page.locator(".selection-summary strong").innerText(), /1[.\s]?200/);
+  }
   const first = await checkout(page);
+  if (!baseline) {
+    for (const field of ["deliveryAddress","deliveryReference","transferHolderName"]) assert.equal(first.request[field],null);
+    assert.doesNotMatch(new URL(await page.evaluate(() => window.__qaWhatsApp)).searchParams.get("text"),/Domicilio de prueba|Piso 1|Titular de prueba/);
+  }
   // The persisted token stays inside the test.
   assert.match(await page.evaluate(() => window.__qaWhatsApp), /^https:\/\/wa\.me\//);
   await completedDialog(page).getByRole("link",{name:baseline ? "Ver estado de mi pedido" : "Ver seguimiento",exact:true}).click();
@@ -272,7 +284,7 @@ try {
       await route.fulfill({ status:409, json:{code:"ORDERS_CLOSED"} });
     }, {times:1});
     await send(page).click();
-    await page.getByText(/No estamos tomando pedidos en este momento\. Revisá nuestros horarios/).waitFor();
+    await page.getByText(/El local no está tomando pedidos\. Conservamos tu carrito/).waitFor();
     assert.match(await send(page).textContent(),/Recuperar intento/);
   }
   await page.route("**/api/orders/intents", async route => {
@@ -306,6 +318,13 @@ try {
     // Simulate blur/focus as the person returns from the external window.
     await page.evaluate(() => { window.dispatchEvent(new Event("blur")); window.dispatchEvent(new Event("focus")); });
     await page.waitForURL(local(retry.data.tracking.path));
+    const resume = page.getByRole("link",{name:"Retomar mensaje en WhatsApp"});
+    await resume.waitFor();
+    const sameMessage = await resume.evaluate(link => link.href === window.__qaWhatsApp);
+    assert(sameMessage, "Return must offer the original message without another order request");
+    await page.reload();
+    await page.getByRole("heading",{level:1,name:/^Pedido TL-/}).waitFor();
+    assert.equal(await resume.count(),0);
     await section(page).getByRole("link",{name:"Menú",exact:true}).click();
     await page.waitForURL(local(menu));
     await noOldDialog(page);
@@ -316,6 +335,21 @@ try {
     await page.getByText("Completá la dirección y el titular de la transferencia.",{exact:true}).waitFor();
     await page.getByRole("textbox",{name:"Dirección",exact:true}).fill("Dirección sintética");
     await page.getByRole("textbox",{name:"Titular de la transferencia",exact:true}).fill("Titular sintético");
+    await page.getByLabel("Referencia (opcional)").fill("Piso 2");
+    for (let i=0;i<2;i++) {
+      await page.getByRole("radio",{name:/Retiro/}).check();
+      await page.getByRole("radio",{name:/Delivery/}).check();
+      assert.equal(await page.getByLabel("Dirección",{exact:true}).inputValue(),"Dirección sintética");
+      assert.equal(await page.getByLabel("Referencia (opcional)").inputValue(),"Piso 2");
+      assert.equal(await page.getByLabel("Titular de la transferencia").inputValue(),"Titular sintético");
+    }
+    await page.getByRole("button",{name:"Vaciar pedido",exact:true}).click();
+    const clear = page.getByRole("dialog",{name:"¿Vaciar el carrito?"});
+    await clear.waitFor();
+    assert(await clear.getByRole("button",{name:"Conservar pedido"}).evaluate(el=>document.activeElement===el));
+    await page.keyboard.press("Escape");
+    await clear.waitFor({state:"hidden"});
+    assert.equal(await page.getByLabel("Dirección",{exact:true}).inputValue(),"Dirección sintética");
     const delivery = await checkout(page);
     assert.equal(delivery.data.order.totalAmount,1500);
     assert.equal(delivery.request.fulfillment,"DELIVERY");
@@ -363,7 +397,7 @@ try {
     await phone.getByText(/No pudimos confirmar si se registró/).waitFor();
     phone.once("dialog", dialog => dialog.accept());
     await phone.getByRole("button",{name:"Descartar recuperación del intento",exact:true}).click();
-    assert.match(await send(phone).textContent(),/Enviar pedido/);
+    assert.match(await send(phone).textContent(),/Continuar en WhatsApp/);
     await mobile.close();
     console.log("PASS mobile: catalogue/search/modifiers, Perfil → Carrito, DELIVERY details and fee");
 

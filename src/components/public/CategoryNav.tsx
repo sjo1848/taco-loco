@@ -1,8 +1,9 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 
 export function CategoryNav({ categories }: { categories: Array<{ id: string; name: string }> }) {
+  const strip = useRef<HTMLDivElement>(null);
   const [activeId, setActiveId] = useState("");
   const categoryIds = JSON.stringify(categories.map(({ id }) => id));
 
@@ -13,7 +14,9 @@ export function CategoryNav({ categories }: { categories: Array<{ id: string; na
     const sync = () => {
       const nav = document.querySelector(".category-nav");
       const offset = (nav?.getBoundingClientRect().bottom ?? 120) + 16;
-      const current = sections.findLast((section) => section.getBoundingClientRect().top <= offset) ?? sections[0];
+      const atEnd = window.scrollY > 0 && Math.ceil(window.scrollY + window.innerHeight) >= document.documentElement.scrollHeight - 1;
+      const current = atEnd ? sections[sections.length - 1]
+        : sections.findLast((section) => section.getBoundingClientRect().top <= offset) ?? sections[0];
       setActiveId(current.id.slice("category-".length));
     };
     const frame = window.requestAnimationFrame(sync);
@@ -22,7 +25,23 @@ export function CategoryNav({ categories }: { categories: Array<{ id: string; na
     return () => { window.cancelAnimationFrame(frame); window.removeEventListener("scroll", sync); window.removeEventListener("resize", sync); };
   }, [categoryIds]);
 
+  // Only scroll the strip. scrollIntoView would also move the page vertically.
+  useEffect(() => {
+    const row = strip.current;
+    const chip = row?.querySelector<HTMLElement>('[aria-current="location"]');
+    if (!row || !chip) return;
+    const reveal = () => {
+      const bounds = row.getBoundingClientRect();
+      const item = chip.getBoundingClientRect();
+      if (item.left < bounds.left) row.scrollLeft += item.left - bounds.left - 12;
+      else if (item.right > bounds.right) row.scrollLeft += item.right - bounds.right + 12;
+    };
+    reveal();
+    window.addEventListener("resize", reveal);
+    return () => window.removeEventListener("resize", reveal);
+  }, [activeId, categoryIds]);
+
   if (!categories.length) return null;
   const selected = categories.some(({ id }) => id === activeId) ? activeId : categories[0].id;
-  return <nav className="category-nav" aria-label="Categorías del menú"><div className="category-nav__scroll">{categories.map((category) => <a className={`category-chip${selected === category.id ? " category-chip--active" : ""}`} href={`#category-${category.id}`} aria-current={selected === category.id ? "location" : undefined} onClick={() => setActiveId(category.id)} key={category.id}>{category.name}</a>)}</div></nav>;
+  return <nav className="category-nav" aria-label="Categorías del menú"><div ref={strip} className="category-nav__scroll">{categories.map((category) => <a className={`category-chip${selected === category.id ? " category-chip--active" : ""}`} href={`#category-${category.id}`} aria-current={selected === category.id ? "location" : undefined} onClick={() => setActiveId(category.id)} key={category.id}>{category.name}</a>)}</div></nav>;
 }

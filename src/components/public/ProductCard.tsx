@@ -15,7 +15,7 @@ export function ProductCard({ product, featured = false, onAdd, added = false }:
       <div className="product-card__heading"><h3>{product.name}</h3></div>
       {product.description && <p className="product-card__description">{product.description}</p>}
       {product.modifiers.length > 0 && <div className="product-card__modifiers"><span className="modifier-hint">Personalizable</span></div>}
-      <div className="product-card__footer"><p className="product-card__price">{formatPrice(product.priceAmount)}</p><FavoriteButton productId={product.id} />{onAdd && <button className={`product-card__add${added ? " product-card__add--added" : ""}`} type="button" disabled={!product.available} onClick={() => onAdd(product)}>{added ? "Agregado" : product.available ? "Agregar" : "Agotado"}</button>}</div>
+      <div className="product-card__footer"><p className="product-card__price">{formatPrice(product.priceAmount)}</p><FavoriteButton productId={product.id} productName={product.name} />{onAdd && <button className={`product-card__add${added ? " product-card__add--added" : ""}`} type="button" disabled={!product.available} onClick={() => onAdd(product)}>{added ? "Agregado" : product.available ? "Agregar" : "Agotado"}<span className="sr-only"> {product.name}</span></button>}</div>
     </div>
     {imageUrl && <div className="product-card__media"><Image src={imageUrl} alt={product.imageAlt ?? `Imagen de ${product.name}`} width={104} height={104} unoptimized /></div>}
   </article>;
