@@ -6,16 +6,16 @@ Status: MVP_PILOT_BLOCKED
 Active contract: Staging acceptance (#4, #12, #47, #62, #93)
 Brand visual candidate: `23c1a6622f0b91d3a0ca2a95b0585a01acaef27c` (historical validated baseline)
 Execution HEAD: resolve dynamically with `git rev-parse HEAD`.
-Code and QA candidate: `c668f78c29e24489ee26afc78c200549a8c31391`
+Code and QA candidate: `a5a74b7960955b192959d5f2657009bed7f4a03e`
 Frozen source: `sjo1848/taco-loco-foodtrack@a9a9e2c1c70d2a654f7d6b181bf2b18778b49f48`
 Production: `NOT_AUTHORIZED`
 
 ## Stabilization · 2026-12-28
 
-- PRs #113 through #121 are integrated on `rework/tl-order-tracking-return-p0`. The live staging app is `c668f78c29e24489ee26afc78c200549a8c31391`. Main retains its own DICS workflows.
-- Staging runs Worker `53ffd861-8451-46f3-a6bd-746944e436e7` at 100% in deployment `28762788-a0f3-410c-90f1-bc6e2389fdea`. [Staging verification and rollback](docs/evidence/TL-STAGING-C668F78-2026-12-28.md).
-- Two independent temporary operators completed a synthetic pickup test in staging, including SSE replay and revocation. Both users are inactive with zero sessions. The test order is cancelled. The newer duplicate Papas fritas listing is unpublished.
-- GitHub quality passed for #121. Automatic Workers Builds failed. Provider diagnostics, sustained load, historical 5xx, real Google sessions, physical WhatsApp, operator UX and business acceptance remain open. Use the [staging preflight](docs/operations/TL-STAGING-PREFLIGHT.md) before the supervised pilot.
+- PRs #113 through #121 and #123 are integrated on `rework/tl-order-tracking-return-p0`. The live staging app is `a5a74b7960955b192959d5f2657009bed7f4a03e`. Main retains its own DICS workflows.
+- Staging runs Worker `b1c43608-901e-4985-b415-6aa38f1fa3a2` at 100% in deployment `97015685-a040-4f2e-976e-48d37ec42ee1`. [Staging verification and rollback](docs/evidence/TL-STAGING-A5A74B7-2026-12-28.md).
+- Two independent temporary operators completed a synthetic pickup test on c668f78 in staging, including SSE replay and revocation. Both users are inactive with zero sessions. The test order is cancelled. The newer duplicate Papas fritas listing is unpublished.
+- Order displays use 24-hour Argentina time. GitHub quality passed for #121 and #123. Automatic Workers Builds failed. Provider diagnostics, sustained load, historical 5xx, real Google sessions, physical WhatsApp, operator UX and business acceptance remain open. Use the [staging preflight](docs/operations/TL-STAGING-PREFLIGHT.md) before the supervised pilot.
 - The dated entries below describe earlier candidates. Their acceptance results apply only to those versions.
 
 ## Issue #47 — S6–S8 staging release candidate — 2026-11-06
