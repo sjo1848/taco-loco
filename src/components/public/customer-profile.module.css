@@ -26,7 +26,7 @@
 .avatar { object-fit: cover; }
 .avatarFallback { display: grid; place-items: center; background: #f0eee8; color: #207b36; font-weight: 700; }
 .muted { color: var(--muted); }
-.identity .muted { margin: 0; overflow-wrap: anywhere; }
+.identity .muted { margin: 0; font-size: .875rem; overflow-wrap: anywhere; }
 .editProfile { display: inline-block; margin-top: .4rem; color: #1d762e; font-weight: 600; text-underline-offset: .2em; }
 .row {
   min-height: 4.5rem;

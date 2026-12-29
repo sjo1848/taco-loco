@@ -117,6 +117,10 @@ try {
     report.network[`${width}-menu-guest`] = network; network = null;
     await addTaco(page);
     if (polished) {
+      const chosen = modal(page).getByRole("button", { name: "Picante", pressed: true });
+      const other = modal(page).getByRole("button", { name: "Suave", pressed: false });
+      const background = button => button.evaluate(el => getComputedStyle(el).backgroundColor);
+      assert.notEqual(await background(chosen), await background(other), "Selected salsa must be visually distinct");
       await modal(page).getByText("Elegí la cantidad y las opciones de tu producto.",{exact:true}).waitFor();
       assert.equal(await modal(page).getByText("Paso 1 · Personalizá",{exact:true}).count(),0);
       const price = modal(page).getByText(/1[.\s]?200 c\/u/);

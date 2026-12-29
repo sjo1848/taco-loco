@@ -395,9 +395,30 @@
 .selection-sheet .selection-sheet__header { align-items: center; margin-bottom: 12px; gap: 12px; }
 .selection-sheet__header .product-card__media { width: 76px; aspect-ratio: 1; border-radius: 14px; flex: none; }
 .selection-sheet__header .selection-close { margin-left: auto; flex: none; }
-.public-frame :is(.selection-close, .quantity-control button, .modifier-option) { background: #fff; color: var(--cream); }
+.public-frame :where(.selection-close, .quantity-control button, .modifier-option) { background: #fff; color: var(--cream); }
 .public-frame .quantity-control button { color: var(--green); }
-.public-frame .modifier-option { font-size: .88rem; font-weight: 600; }
+.public-frame .modifier-option {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 7px;
+  font-size: .88rem;
+  font-weight: 600;
+}
+.modifier-option::before {
+  content: "";
+  width: 11px;
+  height: 11px;
+  border: 1px solid var(--muted);
+  border-radius: 50%;
+}
+.modifier-option--selected::before {
+  height: 6px;
+  border: solid currentColor;
+  border-width: 0 0 2px 2px;
+  border-radius: 0;
+  transform: translateY(-2px) rotate(-45deg);
+}
 .public-frame .modifier-option--selected, .public-frame .checkout-step--active { color: #fff; background: var(--green); border-color: var(--green); }
 .public-frame .selection-sheet__footer { background: white; }
 .public-frame .button { font-size: .9rem; font-weight: 600; border-radius: 24px; text-align: center; }
@@ -418,7 +439,12 @@
 .public-frame .public-panel, .public-frame section[aria-labelledby="account-title"] { border-top: 5px solid var(--brand-yellow); }
 .public-frame .public-shell .eyebrow { color: var(--action-red); }
 .public-frame .tracking-hero { background: var(--green); border-bottom: 6px solid var(--brand-yellow); }
-.public-frame .tracking-hero::before { background-size: 210px; background-repeat: repeat; opacity: .15; }
+.public-frame .tracking-hero::before {
+  background-size: 220px;
+  background-repeat: repeat;
+  mask: linear-gradient(to right, transparent, black 4%, black 96%, transparent) center / 220px 100% repeat;
+  opacity: .15;
+}
 .public-frame .tracking-hero .eyebrow { color: #ffda76; background: transparent; padding: 0; }
 .public-frame .tracking-current { background: #133d2e; }
 .public-frame .tracking-current h2 { font-size: clamp(1.25rem, 5vw, 1.8rem); }
