@@ -99,6 +99,13 @@ try {
     if (polished) {
       await page.getByRole("heading",{name:"Destacados",exact:true}).waitFor();
       const taco = page.getByRole("article").filter({has:page.getByRole("heading",{name:"QA Taco",exact:true})}).first();
+      await page.evaluate(() => document.fonts.ready);
+      assert(await page.evaluate(() => ["Bebas Neue", "Poppins"].every(family =>
+        [...document.fonts].some(face => face.family.includes(family) && face.status === "loaded"))));
+      const banner = page.locator(".menu-hero img");
+      await banner.evaluate(img => img.decode());
+      assert(await banner.evaluate(img => img.naturalWidth > 0));
+      assert.equal(await taco.getByRole("link", {name:/Guardar QA Taco en favoritos/}).count(), 1);
       await taco.getByText("Personalizable",{exact:true}).waitFor();
       assert.equal(await taco.locator(".availability").count(),0);
       assert.equal(await taco.getByText("Picante",{exact:false}).count(),0);
@@ -110,6 +117,13 @@ try {
     report.network[`${width}-menu-guest`] = network; network = null;
     await addTaco(page);
     if (polished) {
+      const chosen = modal(page).getByRole("button", { name: "Picante", pressed: true });
+      const other = modal(page).getByRole("button", { name: "Suave", pressed: false });
+      const background = button => button.evaluate(async el => {
+        await Promise.all(el.getAnimations().map(animation => animation.finished));
+        return getComputedStyle(el).backgroundColor;
+      });
+      assert.notEqual(await background(chosen), await background(other), "Selected salsa must be visually distinct");
       await modal(page).getByText("Elegí la cantidad y las opciones de tu producto.",{exact:true}).waitFor();
       assert.equal(await modal(page).getByText("Paso 1 · Personalizá",{exact:true}).count(),0);
       const price = modal(page).getByText(/1[.\s]?200 c\/u/);
@@ -135,7 +149,7 @@ try {
     }
     if (mode === "candidate" && width < 768) {
       const tabs = page.getByRole("navigation", {name:"Navegación de la app"});
-      assert.deepEqual(await tabs.getByRole("link").allTextContents().then(values=>values.map(v=>v.trim().slice(1))), ["Menú","Pedidos",polished ? "Perfil" : "Cuenta"]);
+      assert.deepEqual(await tabs.getByRole("link").locator("small").allTextContents(), ["Menú","Pedidos",polished ? "Perfil" : "Cuenta"]);
       const tabsRect = await tabs.boundingBox();
       const action = await page.getByRole("button",{name:/Ver carrito/}).boundingBox();
       assert(tabsRect && action && action.y+action.height <= tabsRect.y);
@@ -150,7 +164,7 @@ try {
     }
     await cart(page);
     if (mode === "candidate") {
-      assert.equal(await page.locator(".public-bottom-nav [aria-current=page]").textContent(), "🛒Carrito (1)");
+      assert.equal(await page.locator(".public-bottom-nav [aria-current=page] small").textContent(), "Carrito (1)");
       assert.equal(await page.locator(".public-frame__body").getAttribute("inert"),"");
     }
     if (polished) {
