@@ -23,7 +23,7 @@ function isAttention(order:Order,kind:Kind){const cases=[(order.status==="RECEIV
 function bucketFor(createdAt:string):Bucket{return businessDateKey(new Date(createdAt))===businessDateKey(new Date())?"today":"previous"}
 
 export function AttentionInbox(){
- const [kind,setKind]=useState<Kind>("all"),[pages,setPages]=useState<Record<Bucket,Page>>({today:emptyPage(),previous:emptyPage()}),[counts,setCounts]=useState<Counts>({all:0,verification:0,unconfirmed:0,incidents:0,buckets:{today:0,previous:0}}),[error,setError]=useState("");
+ const [kind,setKind]=useState<Kind>("all"),[pages,setPages]=useState<Record<Bucket,Page>>({today:{...emptyPage(),loading:true},previous:{...emptyPage(),loading:true}}),[counts,setCounts]=useState<Counts>({all:0,verification:0,unconfirmed:0,incidents:0,buckets:{today:0,previous:0}}),[error,setError]=useState("");
  const requests=useRef<Record<Bucket,number>>({today:0,previous:0}),countRequest=useRef(0),liveOverrides=useRef(new Map<string,Order>()),pagesRef=useRef(pages),kindRef=useRef<Kind>(kind);
  const {connection,subscribe}=useAdminLiveEvents();
  useEffect(()=>{pagesRef.current=pages},[pages]);
@@ -48,18 +48,25 @@ export function AttentionInbox(){
  useEffect(()=>subscribe(onLiveOrder,reconcile),[subscribe,onLiveOrder,reconcile]);
  useEffect(()=>{let timer=0;let alive=true;const schedule=()=>{if(!alive)return;timer=window.setTimeout(()=>{if(!alive)return;void reconcile().finally(schedule)},millisecondsUntilNextBusinessMidnight())};schedule();return()=>{alive=false;window.clearTimeout(timer)}},[reconcile]);
  const connectionLabel=connection==="live"?"En vivo":connection==="reconnecting"||connection==="connecting"?"Reconectando":connection==="offline"?"Sin conexión":connection==="expired"?"Sesión vencida":"En vivo";
- const countForTab=(tab:Kind)=>counts[tab];
+ const loading = pages.today.loading || pages.previous.loading;
+ const canReport = !loading && !error && connection !== "expired" && connection !== "offline";
+ const empty = canReport && !pages.today.orders.length && !pages.previous.orders.length
+   && !pages.today.cursor && !pages.previous.cursor && counts[kind] === 0;
+ const countForTab=(tab:Kind)=>canReport ? counts[tab] : "—";
  return <main className="admin-page admin-attention" aria-busy={pages.today.loading||pages.previous.loading}>
   <header className="admin-header"><div><p className="eyebrow">Operación</p><h1>Necesitan atención</h1></div><div className="attention-header-actions"><span className={`connection connection--${connection}`} role="status">{connection==="offline"?<WifiOff size={15}/>:<Wifi size={15}/>} {connectionLabel}</span><Link className="admin-button admin-button--secondary" href="/admin/orders">Volver</Link></div></header>
-  <p className="inbox-summary"><AlertTriangle size={18}/><strong>{counts.all} casos sin resolver</strong></p>
+  {canReport && counts.all > 0 && <p className="inbox-summary"><AlertTriangle size={18}/><strong>{counts.all === 1 ? "1 caso sin resolver" : `${counts.all} casos sin resolver`}</strong></p>}
   <div className="inbox-tabs" role="group" aria-label="Filtrar casos">{tabs.map(tab=><button type="button" aria-pressed={kind===tab.id} key={tab.id} onClick={()=>{kindRef.current=tab.id;setKind(tab.id)}} className={kind===tab.id?"is-active":""}>{tab.label}<b>{countForTab(tab.id)}</b></button>)}</div>
   {connection==="expired"||error==="SESSION_EXPIRED"?<div role="alert" className="admin-notice admin-notice--warning">La sesión venció. <Link href="/admin/login?returnTo=%2Fadmin%2Forders%2Fattention">Ingresar</Link></div>:null}
   {connection==="offline"&&<div role="status" className="admin-notice admin-notice--warning">Sin conexión. Se conservaron los pedidos cargados. <button className="text-button" onClick={()=>{reloadBoth(kind);void countsForKind(kind).catch(()=>{})}}>Reintentar</button></div>}
   {error&&error!=="SESSION_EXPIRED"&&<div role="alert" className="admin-notice admin-notice--error">{error}<button className="text-button" onClick={()=>void reconcile()}>Reintentar</button></div>}
-  {buckets.map(bucket=>{const page=pages[bucket.id],count=counts.buckets[bucket.id];return <section className="attention-bucket" aria-labelledby={`attention-${bucket.id}`} key={bucket.id}><header className="attention-bucket__heading"><h2 id={`attention-${bucket.id}`}>{bucket.label}</h2><span>{count}</span></header>
+  {empty ? <div className="empty-state" role="status">
+    <strong>{counts.all === 0 ? "Todo al día" : "No hay casos con este filtro"}</strong>
+    <p>{counts.all === 0 ? "No hay pedidos pendientes de revisión." : "Elegí Todos para ver los casos sin resolver."}</p>
+  </div> : buckets.map(bucket=>{const page=pages[bucket.id],count=counts.buckets[bucket.id];return <section className="attention-bucket" aria-labelledby={`attention-${bucket.id}`} key={bucket.id}><header className="attention-bucket__heading"><h2 id={`attention-${bucket.id}`}>{bucket.label}</h2><span>{canReport ? count : "—"}</span></header>
    {page.loading&&!page.orders.length&&<div className="admin-skeleton-list" role="status" aria-label={`Cargando ${bucket.label.toLowerCase()}`}><div className="admin-skeleton-card"/><div className="admin-skeleton-card"/></div>}
    <div className="attention-list">{page.orders.map(order=><article className="attention-ticket" key={order.id}><div className="attention-ticket__head"><strong>{code(order.orderNumber)}</strong><time dateTime={order.createdAt}>{formatAdminOrderDate(order.createdAt)}</time></div><p className="attention-ticket__customer"><strong>{order.customerName||"Sin nombre"}</strong><span>{order.fulfillment==="PICKUP"?"Retiro":order.fulfillment==="DELIVERY"?"Delivery":"Consumo local"}</span></p><p className="attention-ticket__reason">{reason(order)}{paymentLabel(order)?` · ${paymentLabel(order)}`:""}</p><div className="attention-ticket__foot"><strong>{money(order.totalAmount)}</strong><Link href={`/admin/orders/${order.id}?focus=verification&from=attention`} className="admin-button admin-button--primary">Revisar pedido <ChevronRight size={17}/></Link></div></article>)}</div>
-   {!page.loading&&!page.orders.length&&<div className="empty-state"><strong>{count===0?"Todo al día":"No hay casos en esta página"}</strong><p>{bucket.id==="today"?"Los pedidos nuevos de hoy aparecerán acá.":"Los casos anteriores siguen disponibles en esta bandeja."}</p></div>}
+   {canReport&&!page.orders.length&&<div className="empty-state"><strong>{count===0?"Sin casos en esta sección":"No hay casos en esta página"}</strong><p>{bucket.id==="today"?"Los pedidos nuevos de hoy aparecerán acá.":"Los casos anteriores siguen disponibles en esta bandeja."}</p></div>}
    {page.cursor&&<button className="admin-button admin-button--secondary load-more" disabled={page.loading} onClick={()=>void load(kind,bucket.id,true,page.cursor)}>{page.loading?"Cargando…":"Cargar más"}</button>}
   </section>})}
  </main>

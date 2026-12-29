@@ -130,8 +130,8 @@ async function runBrowser(name, launcher) {
         await page.getByRole("button", { name: "Continuar" }).click();
         let popup;
         page.on("popup", (child) => { popup = child; });
-        await page.getByText("Enviar pedido", { exact:true }).click();
-        const successNotice = page.getByRole("dialog", { name: "Pedido registrado", exact: true });
+        await page.getByText("Continuar en WhatsApp", { exact:true }).click();
+        const successNotice = page.getByRole("dialog", { name: "Falta la confirmación del local", exact: true });
         await successNotice.waitFor({ state: "visible", timeout: 15_000 });
         const successText = await successNotice.count();
         const trackingLink = successNotice.getByRole("link", { name: "Ver seguimiento", exact: true });

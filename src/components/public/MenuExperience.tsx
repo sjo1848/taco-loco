@@ -1,6 +1,8 @@
 "use client";
 
 import { useCallback, useEffect, useRef, useState } from "react";
+import { useRouter } from "next/navigation";
+import { prepareMessageReturn } from "./whatsapp-handoff";
 import { CategoryNav } from "@/components/public/CategoryNav";
 import { FeaturedProductCard } from "@/components/public/FeaturedProductCard";
 import { ProductCard } from "@/components/public/ProductCard";
@@ -39,6 +41,7 @@ async function orderIntentFingerprint(payload: ReturnType<typeof orderIntentPayl
 }
 
 export function MenuExperience({ menu }: { menu: Menu }) {
+  const router = useRouter();
   const [cartHydrated, setCartHydrated] = useState(false);
   const [lines, setLines] = useState<SelectionLine[]>([]);
   const [pendingProduct, setPendingProduct] = useState<Product | null>(null);
@@ -53,16 +56,17 @@ export function MenuExperience({ menu }: { menu: Menu }) {
   const [selectionError, setSelectionError] = useState("");
   const [showSummary, setShowSummary] = useState(false);
   const [checkoutStep, setCheckoutStep] = useState<"cart" | "details">("cart");
+  const searchInput = useRef<HTMLInputElement>(null);
+  const clearDialog = useRef<HTMLDialogElement>(null);
   const [searchQuery, setSearchQuery] = useState("");
   const [submittingOrder, setSubmittingOrder] = useState(false);
   const [isMobileDevice, setIsMobileDevice] = useState(false);
-  const [showWhatsAppWebFallback, setShowWhatsAppWebFallback] = useState(false);
   const [completedOrder, setCompletedOrder] = useState<CompletedOrder | null>(null);
   const [checkout, setCheckout] = useState<CheckoutDetails>({ fulfillment: "PICKUP" });
   const [customerName, setCustomerName] = useState("");
   const preferences = useFavorites();
   const [customerId, setCustomerId] = useState<string | null>(null);
-  const lastProfileOwner = useRef<string | null>(null);
+  const lastProfileOwner = useRef<string | null | undefined>(undefined);
   const nameEdited = useRef(false);
   const savedAddresses = preferences.viewerId === customerId ? preferences.addresses : [];
   const [saveNewAddress, setSaveNewAddress] = useState(false);
@@ -73,7 +77,7 @@ export function MenuExperience({ menu }: { menu: Menu }) {
   const pendingIntent = useRef<{ reference: string; fingerprint: string; ownerId?: string | null } | null>(null);
   const sessionChangeRevision = useRef(0);
   const submitInFlight = useRef(false);
-  const handoffRef = useRef<{ sawBackground: boolean; reference?: TrackingReference } | null>(null);
+  const handoffRef = useRef<{ sawBackground: boolean; reference?: TrackingReference; whatsappHref?: string } | null>(null);
   const resumeTrackingRef = useRef<(() => void) | null>(null);
   const dialogCloseRef = useRef<HTMLButtonElement>(null);
   const dialogRef = useRef<HTMLElement>(null);
@@ -170,14 +174,8 @@ export function MenuExperience({ menu }: { menu: Menu }) {
         const previousOwner = lastProfileOwner.current;
         const ownerChanged = previousOwner !== owner;
         lastProfileOwner.current = owner;
-        if (previousOwner && ownerChanged) {
-          setCheckout((current) => current.fulfillment === "DELIVERY"
-            ? { fulfillment: "DELIVERY", deliveryAddress: "", deliveryReference: "", transferHolderName: "" } : current);
-          setSaveNewAddress(false);
-          setAddressLabel("");
-        }
+        if (previousOwner !== undefined && ownerChanged) resetCheckout();
         setCustomerId(owner);
-        if (previousOwner && ownerChanged) { nameEdited.current = false; setCustomerName(""); }
         const name = session?.customer?.displayName ?? "";
         let stored = pendingIntent.current;
         try {
@@ -199,7 +197,7 @@ export function MenuExperience({ menu }: { menu: Menu }) {
 
   useEffect(() => {
     let mounted = true;
-    const navigateToTracking = async (reference: TrackingReference) => {
+    const navigateToTracking = async (reference: TrackingReference, whatsappHref?: string) => {
       const sessionRevision = sessionChangeRevision.current;
       if ((reference.sessionGeneration ?? null) !== readCustomerSessionGeneration()) return;
       if (reference.ownerId) {
@@ -207,12 +205,16 @@ export function MenuExperience({ menu }: { menu: Menu }) {
           const response = await fetch("/api/customer/auth/session", { cache: "no-store" });
           const session = response.ok ? await response.json() as CustomerSession : null;
           if (!session?.authenticated || session.customer?.id !== reference.ownerId) {
-            if (mounted) { setCompletedOrder(null); setShowWhatsAppWebFallback(false); }
+            if (mounted) setCompletedOrder(null);
             return;
           }
         } catch { return; }
       }
-      if (mounted && sessionRevision === sessionChangeRevision.current && (reference.sessionGeneration ?? null) === readCustomerSessionGeneration()) window.location.assign(reference.path);
+      if (!mounted || sessionRevision !== sessionChangeRevision.current || (reference.sessionGeneration ?? null) !== readCustomerSessionGeneration()) return;
+      if (whatsappHref) {
+        prepareMessageReturn(reference, whatsappHref);
+        router.push(reference.path);
+      } else window.location.assign(reference.path);
     };
     const resumeTracking = () => {
       const handoff = handoffRef.current;
@@ -220,15 +222,15 @@ export function MenuExperience({ menu }: { menu: Menu }) {
       const { path, createdAt } = handoff.reference;
       handoffRef.current = null;
       finishTrackingHandoff(path);
-      if (Date.now() - createdAt <= trackingResumeMaxAgeMs) void navigateToTracking(handoff.reference);
+      if (Date.now() - createdAt <= trackingResumeMaxAgeMs) void navigateToTracking(handoff.reference, handoff.whatsappHref);
     };
     resumeTrackingRef.current = resumeTracking;
     const unsubscribe = onCustomerSessionChange(() => {
       sessionChangeRevision.current += 1;
+      resetCheckout();
       handoffRef.current = null;
       finishTrackingHandoff();
       setCompletedOrder(null);
-      setShowWhatsAppWebFallback(false);
     });
     const markBackground = () => {
       if (handoffRef.current) handoffRef.current.sawBackground = true;
@@ -242,7 +244,6 @@ export function MenuExperience({ menu }: { menu: Menu }) {
         // Browser Back restores a snapshot. A completed order must not reopen its dialog.
         handoffRef.current = null;
         setCompletedOrder(null);
-        setShowWhatsAppWebFallback(false);
       }
     };
     const explicitlyOpeningCart = new URLSearchParams(window.location.search).has("carrito");
@@ -272,7 +273,7 @@ export function MenuExperience({ menu }: { menu: Menu }) {
       window.removeEventListener("pageshow", onPageShow);
       resumeTrackingRef.current = null;
     };
-  }, []);
+  }, [router]);
 
   useEffect(() => {
     if (!cartHydrated) return;
@@ -327,6 +328,7 @@ export function MenuExperience({ menu }: { menu: Menu }) {
   useEffect(() => {
     if (!pendingProduct && !showSummary && !completedOrder) return;
     function closeOnEscape(event: KeyboardEvent) {
+      if (clearDialog.current?.open) return;
       if (event.key === "Escape") {
         if (submitInFlight.current) return;
         if (pendingProduct) { closeProduct(); return; }
@@ -337,7 +339,7 @@ export function MenuExperience({ menu }: { menu: Menu }) {
         return;
       }
       if (event.key !== "Tab" || !dialogRef.current) return;
-      const focusable = Array.from(dialogRef.current.querySelectorAll<HTMLElement>('button, a[href], input, select, textarea, [tabindex]:not([tabindex="-1"])')).filter((element) => !element.matches(":disabled") && element.getClientRects().length > 0);
+      const focusable = Array.from(dialogRef.current.querySelectorAll<HTMLElement>('button, a[href], summary, input, select, textarea, [tabindex]:not([tabindex="-1"])')).filter((element) => !element.matches(":disabled") && element.getClientRects().length > 0);
       if (focusable.length === 0) {
         event.preventDefault();
         dialogRef.current.focus();
@@ -379,7 +381,16 @@ export function MenuExperience({ menu }: { menu: Menu }) {
       const frame = requestAnimationFrame(() => {
         const target = opener.current;
         opener.current = null;
-        if (target?.isConnected && target.getClientRects().length) target.focus();
+        if (target?.isConnected && target.getClientRects().length) {
+          target.focus({ preventScroll: true });
+          if (target.matches(".product-card__add")) {
+            const rect = target.getBoundingClientRect();
+            const top = document.querySelector(".category-nav")?.getBoundingClientRect().bottom ?? 0;
+            const bottom = document.querySelector(".selection-bar")?.getBoundingClientRect().top ?? window.innerHeight;
+            if (rect.bottom > bottom - 8) window.scrollBy({ top: rect.bottom - bottom + 8, behavior: "instant" });
+            else if (rect.top < top + 8) window.scrollBy({ top: rect.top - top - 8, behavior: "instant" });
+          }
+        }
         else Array.from(document.querySelectorAll<HTMLElement>(".public-bottom-nav button:not([disabled]), .public-navigation__cart")).find((control) => control.getClientRects().length)?.focus();
       });
       return () => cancelAnimationFrame(frame);
@@ -472,7 +483,16 @@ export function MenuExperience({ menu }: { menu: Menu }) {
     }
   }
 
+  function resetCheckout() {
+    setCheckout({ fulfillment: "PICKUP" });
+    setCustomerName("");
+    nameEdited.current = false;
+    setSaveNewAddress(false);
+    setAddressLabel("");
+  }
+
   function removeLine(line: SelectionLine) {
+    if (lines.length === 1 && !pendingIntent.current) resetCheckout();
     setLines((current) => removeSelectionLine(current, line.id));
     setFeedbackMessage(`${line.name} quitado del pedido.`);
   }
@@ -488,7 +508,10 @@ export function MenuExperience({ menu }: { menu: Menu }) {
   }
 
   function clearSelection() {
+    clearDialog.current?.close();
     if (!discardPendingIntent()) return;
+    resetCheckout();
+    setCheckoutStep("cart");
     setLines([]);
     setFeedbackMessage("Pedido vacío.");
   }
@@ -520,28 +543,20 @@ export function MenuExperience({ menu }: { menu: Menu }) {
   }
 
   function openMobileWhatsApp(appUrl: string) {
-    setShowWhatsAppWebFallback(false);
     try {
       window.location.assign(appUrl);
-      window.setTimeout(() => {
-        if (!handoffRef.current?.sawBackground) setShowWhatsAppWebFallback(true);
-      }, 1200);
-    } catch { setShowWhatsAppWebFallback(true); }
+    } catch { setFeedbackMessage("Usá WhatsApp Web o copiá el mensaje para enviarlo."); }
   }
 
   function dismissCompletedOrder() {
     handoffRef.current = null;
     finishTrackingHandoff();
     setCompletedOrder(null);
-    setShowWhatsAppWebFallback(false);
     setCopiedMessage(false);
   }
 
   function startAnotherOrder() {
     dismissCompletedOrder();
-    setCheckout({ fulfillment: "PICKUP" });
-    setSaveNewAddress(false);
-    setAddressLabel("");
     setFeedbackMessage("Podés armar otro pedido.");
   }
 
@@ -551,7 +566,7 @@ export function MenuExperience({ menu }: { menu: Menu }) {
     if (!reference) return;
     reference.ownerId = completedOrder.ownerId;
     reference.sessionGeneration = completedOrder.sessionGeneration;
-    handoffRef.current = { sawBackground: false, reference };
+    handoffRef.current = { sawBackground: false, reference, whatsappHref: completedOrder.whatsappHref };
     writeTrackingReference(trackingSessionStorage(), activeTrackingStorageKey, reference);
   }
 
@@ -634,6 +649,7 @@ export function MenuExperience({ menu }: { menu: Menu }) {
         storage?.removeItem(checkoutIntentStorageKey);
         storage?.setItem("taco-loco-selection", "[]");
       } catch { /* The registered order remains authoritative. */ }
+      resetCheckout();
       setLines([]);
       if (window.history.state?.tacoCart === true) {
         const state = { ...window.history.state };
@@ -650,33 +666,31 @@ export function MenuExperience({ menu }: { menu: Menu }) {
         whatsappAppHref: buildWhatsAppAppUrl(menu.settings.whatsappUrl, message),
       };
       const handoff = handoffRef.current;
-      if (handoff) handoff.reference = reference;
+      if (handoff) {
+        handoff.reference = reference;
+        handoff.whatsappHref = preparedOrder.whatsappHref;
+      }
       if (popup || isMobileDevice) writeTrackingReference(storage, activeTrackingStorageKey, reference);
       if (result.customerId === null) rememberGuestOrder(reference);
       setCompletedOrder(preparedOrder);
       if (!result.reused && saveNewAddress && customerId && customerId === result.customerId && payload.fulfillment === "DELIVERY" && payload.deliveryAddress && addressLabel.trim()) {
         void fetch("/api/customer/preferences", { method: "POST", credentials: "same-origin", headers: { "content-type": "application/json", "x-customer-viewer": customerId }, body: JSON.stringify({ label: addressLabel.trim(), address: payload.deliveryAddress, reference: payload.deliveryReference }) }).then((response) => { if (response.ok) preferences.reload(); }).catch(() => undefined);
       }
-      setFeedbackMessage(`Pedido TL-${String(result.order.orderNumber).padStart(4, "0")} preparado. Confirmá el mensaje en WhatsApp.`);
+      setFeedbackMessage("");
       if (isMobileDevice) openMobileWhatsApp(preparedOrder.whatsappAppHref);
       else if (popup) {
         popup.location.replace(preparedOrder.whatsappHref);
-        setShowWhatsAppWebFallback(true);
         if (handoff?.sawBackground && document.hasFocus()) resumeTrackingRef.current?.();
       } else {
         handoffRef.current = null;
-        setShowWhatsAppWebFallback(true);
       }
     } catch (error) {
       popup?.close();
       handoffRef.current = null;
       if (!menuMounted.current) return;
-      if (registered) {
-        setShowWhatsAppWebFallback(true);
-        return;
-      }
+      if (registered) return;
       setFeedbackMessage(error instanceof Error && error.message === "ORDERS_CLOSED"
-        ? "No estamos tomando pedidos en este momento. Revisá nuestros horarios para volver a pedir."
+        ? "El local no está tomando pedidos. Conservamos tu carrito."
         : rejectionMessage ?? "No pudimos confirmar si se registró el pedido. Reintentá con los mismos datos para recuperar el intento.");
     } finally {
       submitInFlight.current = false;
@@ -686,20 +700,53 @@ export function MenuExperience({ menu }: { menu: Menu }) {
 
   const cartAction = count > 0 ? <button className={`selection-bar${addedProductId ? " selection-bar--updated" : ""}`} type="button" onClick={openCart}><span>Ver carrito · {count} {count === 1 ? "producto" : "productos"}</span><strong>{formatPrice(total)}</strong></button> : null;
   const dialogs = hasDialog ? <>
-    {completedOrder && <div className="selection-overlay" role="presentation"><section ref={dialogRef} className="selection-sheet selection-sheet--success" role="dialog" aria-modal="true" aria-labelledby="completed-order-title" aria-describedby="completed-order-help"><div className="brand-pattern brand-pattern--accent success-pattern"><div className="success-mark" aria-hidden="true">✓</div><h2 id="completed-order-title">Pedido registrado</h2></div><p id="completed-order-help" className="selection-help">Pedido TL-{String(completedOrder.number).padStart(4, "0")}. Pendiente de confirmación del local. El mensaje está preparado en WhatsApp; confirmá el envío desde la aplicación.</p>{showWhatsAppWebFallback && <p className="selection-help">Si WhatsApp no se abrió, copiá el mensaje o abrilo manualmente.</p>}<div className="completed-order-summary"><strong>Resumen del pedido</strong>{completedOrder.lines.map((line) => <div key={line.id}><span>{line.quantity} × {line.name}</span><span>{formatPrice(line.priceAmount * line.quantity)}</span></div>)}<div className="completed-order-total"><span>Total registrado</span><strong>{formatPrice(completedOrder.total)}</strong></div></div><div className="selection-actions"><a className="button" href={completedOrder.trackingHref} onClick={dismissCompletedOrder}>Ver seguimiento</a><a className="button button--secondary" href={isMobileDevice ? completedOrder.whatsappAppHref : completedOrder.whatsappHref} onClick={openPreparedWhatsApp} target="_blank" rel="noreferrer">Volver a WhatsApp</a>{isMobileDevice && <a className="button button--secondary" href={completedOrder.whatsappHref} onClick={openPreparedWhatsApp} target="_blank" rel="noreferrer">Abrir WhatsApp Web</a>}<button className="button button--secondary" type="button" onClick={() => void copyWhatsAppMessage(completedOrder.message)}>{copiedMessage ? "Mensaje copiado" : "Copiar mensaje"}</button><button className="button button--secondary" type="button" onClick={startAnotherOrder}>Volver al menú</button></div></section></div>}
+    {completedOrder && <div className="selection-overlay" role="presentation">
+      <section ref={dialogRef} className="selection-sheet selection-sheet--success" role="dialog" aria-modal="true" aria-labelledby="completed-order-title" aria-describedby="completed-order-help">
+        <p className="completed-number">Pedido TL-{String(completedOrder.number).padStart(4, "0")} · Registrado</p>
+        <h2 id="completed-order-title">Falta la confirmación del local</h2>
+        <p id="completed-order-help">Si todavía no lo hiciste, enviá el mensaje en WhatsApp para que el local reciba tu pedido.</p>
+        <div className="completed-order-summary">
+          <strong>Resumen del pedido</strong>
+          {completedOrder.lines.map((line) => <div key={line.id}><span>{line.quantity} × {line.name}</span><span>{formatPrice(line.priceAmount * line.quantity)}</span></div>)}
+          <div className="completed-order-total"><span>Total registrado</span><strong>{formatPrice(completedOrder.total)}</strong></div>
+        </div>
+        <div className="selection-actions">
+          <a className="button" href={completedOrder.trackingHref} onClick={dismissCompletedOrder}>Ver seguimiento</a>
+          <a className="button button--secondary" href={isMobileDevice ? completedOrder.whatsappAppHref : completedOrder.whatsappHref} onClick={openPreparedWhatsApp} target="_blank" rel="noreferrer">Volver a WhatsApp</a>
+          <details className="handoff-help">
+            <summary>¿No se abrió WhatsApp?</summary>
+            {isMobileDevice && <a className="button button--secondary" href={completedOrder.whatsappHref} onClick={openPreparedWhatsApp} target="_blank" rel="noreferrer">Abrir WhatsApp Web</a>}
+            <button className="button button--secondary" type="button" onClick={() => void copyWhatsAppMessage(completedOrder.message)}>{copiedMessage ? "Mensaje copiado" : "Copiar mensaje"}</button>
+          </details>
+          {feedbackMessage && <p role="status">{feedbackMessage}</p>}
+          <button className="selection-clear" type="button" onClick={startAnotherOrder}>Volver al menú</button>
+        </div>
+      </section>
+    </div>}
     {pendingProduct && <div className="selection-overlay" role="presentation" onClick={(event) => { if (event.target === event.currentTarget) closeProduct(); }}><section ref={dialogRef} className="selection-sheet selection-sheet--product" role="dialog" aria-modal="true" aria-labelledby="selection-title" aria-describedby="selection-help"><div className="selection-sheet__scroll"><span className="selection-sheet__handle" aria-hidden="true" /><div className="selection-sheet__header"><div><h2 id="selection-title">{pendingProduct.name}</h2></div><button ref={dialogCloseRef} className="selection-close" type="button" onClick={closeProduct} aria-label="Cerrar">×</button></div><p id="selection-help" className="selection-help">Elegí la cantidad y las opciones de tu producto.</p><div className="product-quantity"><span>Cantidad</span><div className="quantity-control"><button type="button" onClick={() => setPendingQuantity((quantity) => Math.max(1, quantity - 1))} aria-label="Quitar una unidad">−</button><strong>{pendingQuantity}</strong><button type="button" onClick={() => setPendingQuantity((quantity) => Math.min(20, quantity + 1))} aria-label="Agregar una unidad">+</button></div><strong>{formatPrice(pendingProduct.priceAmount)} c/u</strong></div>{pendingProduct.modifiers.map((group) => <fieldset className="modifier-group" key={group.name}><legend>{group.name}{group.required ? " · obligatorio" : ""}</legend><div className="modifier-options">{group.options.map((option) => { const checked = (selectedOptions[group.name] ?? []).includes(option); return <button className={`modifier-option${checked ? " modifier-option--selected" : ""}`} type="button" aria-pressed={checked} key={option} onClick={() => toggleOption(group, option)}>{option}</button>; })}</div></fieldset>)}{selectionError && <p className="selection-error" role="alert">{selectionError}</p>}</div><div className="selection-sheet__footer"><button className="button selection-confirm" type="button" onClick={confirmProduct}>{editingLineId ? "Guardar cambios" : "Agregar al carrito"} · {formatPrice(pendingProduct.priceAmount * pendingQuantity)}</button></div></section></div>}
-    {showSummary && !pendingProduct && !completedOrder && <div className="selection-overlay" role="presentation" onClick={(event) => { if (event.target === event.currentTarget && !submitInFlight.current) closeCart(); }}><section ref={dialogRef} className="selection-sheet selection-sheet--summary" role="dialog" aria-modal="true" tabIndex={-1} aria-labelledby="summary-title" aria-describedby="summary-help"><div className="selection-sheet__scroll"><span className="selection-sheet__handle" aria-hidden="true" /><div className="selection-sheet__header"><div><h2 id="summary-title" tabIndex={-1}>{checkoutStep === "cart" ? "Tu carrito" : "Entrega y datos"}</h2></div><button ref={dialogCloseRef} className="selection-close" type="button" onClick={closeCart} disabled={submittingOrder} aria-label="Cerrar">×</button></div><p id="summary-help" className="selection-help">{checkoutStep === "cart" ? "Revisá los productos antes de continuar." : "Elegí cómo recibir tu pedido y completá los datos."}</p>{feedbackMessage && <p className="selection-help" role="status">{feedbackMessage}</p>}{needsOrderRecovery && !submittingOrder && <button className="selection-clear" type="button" onClick={discardPendingIntent}>Descartar recuperación del intento</button>}<div className="checkout-stepper" aria-label="Pasos del checkout"><span className={checkoutStep === "cart" ? "checkout-step checkout-step--active" : "checkout-step"}>1 Carrito</span><span className={checkoutStep === "details" ? "checkout-step checkout-step--active" : "checkout-step"}>2 Entrega y datos</span></div>{lines.length === 0 ? <p className="selection-empty">Todavía no agregaste productos.</p> : <><fieldset className="selection-lines" disabled={submittingOrder}>{lines.map((line) => <div className="selection-line" key={line.id}><div><strong>{line.name}</strong>{line.modifiers.length > 0 && <small>{line.modifiers.map((modifier) => `${modifier.group}: ${modifier.option}`).join(" · ")}</small>}<span>{formatPrice(line.priceAmount)} c/u</span></div><div className="selection-line__actions"><button className="selection-edit" type="button" data-edit-line={line.id} onClick={() => editLine(line)}>Editar</button><button className="selection-remove" type="button" onClick={() => removeLine(line)} aria-label={`Quitar ${line.name} del pedido`}>Quitar</button><div className="quantity-control" aria-label={`Cantidad de ${line.name}`}><button type="button" onClick={() => setLines((current) => updateSelectionQuantity(current, line.id, line.quantity - 1))} aria-label={`Quitar una unidad de ${line.name}`}>−</button><strong>{line.quantity}</strong><button type="button" onClick={() => setLines((current) => updateSelectionQuantity(current, line.id, line.quantity + 1))} aria-label={`Agregar una unidad de ${line.name}`}>+</button></div></div></div>)}</fieldset><button className="selection-clear" type="button" disabled={submittingOrder} onClick={clearSelection}>Vaciar pedido</button></>}{checkoutStep === "details" && <fieldset className="checkout-details" disabled={submittingOrder}><label className="checkout-name">Nombre para el pedido (opcional)<input value={customerName} onChange={(event) => { nameEdited.current = true; setCustomerName(Array.from(event.target.value).slice(0, 160).join("")); }} placeholder={customerId ? "Tu nombre de perfil" : "Cómo te llamamos"} /></label><fieldset className="checkout-options"><legend>¿Cómo querés recibirlo?</legend><label><input type="radio" name="fulfillment" checked={checkout.fulfillment === "PICKUP"} onChange={() => setCheckout({ fulfillment: "PICKUP" })} /> Retiro</label>{menu.settings.deliveryEnabled && <label><input type="radio" name="fulfillment" checked={checkout.fulfillment === "DELIVERY"} onChange={() => setCheckout({ fulfillment: "DELIVERY", deliveryAddress: "", deliveryReference: "", transferHolderName: "" })} /> Delivery · {formatPrice(menu.settings.deliveryFeeAmount)}</label>}</fieldset>{checkout.fulfillment === "DELIVERY" && <div className="checkout-delivery-fields">{customerId && savedAddresses.length > 0 && <label>Dirección guardada<select value="" onChange={(event) => { const address = savedAddresses.find((item) => item.id === event.target.value); if (address) setCheckout({ ...checkout, deliveryAddress: address.address, deliveryReference: address.reference ?? "" }); }}><option value="">Elegir una dirección</option>{savedAddresses.map((item) => <option value={item.id} key={item.id}>{item.label} · {item.address}</option>)}</select></label>}<label>Dirección<input required value={checkout.deliveryAddress ?? ""} onChange={(event) => setCheckout({ ...checkout, deliveryAddress: event.target.value })} /></label>{customerId && <label className="checkout-save-address"><input type="checkbox" checked={saveNewAddress} onChange={(event) => setSaveNewAddress(event.target.checked)} /> Guardar esta dirección en mi cuenta</label>}{customerId && saveNewAddress && <label>Etiqueta de la dirección<input value={addressLabel} onChange={(event) => setAddressLabel(event.target.value)} placeholder="Casa, trabajo…" maxLength={80} /></label>}<label>Referencia (opcional)<input value={checkout.deliveryReference ?? ""} onChange={(event) => setCheckout({ ...checkout, deliveryReference: event.target.value })} /></label><label>Titular de la transferencia<input required value={checkout.transferHolderName ?? ""} onChange={(event) => setCheckout({ ...checkout, transferHolderName: event.target.value })} /></label><p className="selection-help">La transferencia se verifica manualmente antes de confirmar el pedido.</p></div>}</fieldset>}</div><div className="selection-sheet__footer"><div className="selection-summary"><span>{checkoutStep === "cart" ? "Subtotal" : "Total estimado"}</span><strong>{formatPrice(total + (checkoutStep === "details" && checkout.fulfillment === "DELIVERY" ? menu.settings.deliveryFeeAmount : 0))}</strong></div>{checkoutStep === "details" && checkout.fulfillment === "DELIVERY" && <p className="selection-help">Subtotal {formatPrice(total)} · Envío {formatPrice(menu.settings.deliveryFeeAmount)}</p>}<div className="selection-actions">{lines.length === 0 ? <button className="button" type="button" onClick={closeCart}>Volver al menú</button> : checkoutStep === "cart" ? <><button className="button" type="button" onClick={() => setCheckoutStep("details")}>Continuar</button><button className="button button--secondary" type="button" onClick={closeCart}>Seguir viendo el menú</button></> : <><button className="button button--secondary" type="button" disabled={submittingOrder} onClick={() => setCheckoutStep("cart")}>Volver al carrito</button><button className="button button--whatsapp" type="button" onClick={() => void submitOrderIntent()} disabled={submittingOrder || (!operatingContext.isOpen && !needsOrderRecovery)}>{submittingOrder ? "Preparando pedido…" : <><WhatsAppIcon /><span>{needsOrderRecovery ? "Recuperar intento" : "Enviar pedido"}</span></>}</button>{!operatingContext.isOpen && <p className="selection-help">{needsOrderRecovery ? "El local está cerrado. Sólo podés recuperar el intento anterior." : operatingContext.detail}</p>}</>}</div></div></section></div>}
+    {showSummary && !pendingProduct && !completedOrder && <div className="selection-overlay" role="presentation" onClick={(event) => { if (event.target === event.currentTarget && !submitInFlight.current) closeCart(); }}><section ref={dialogRef} className="selection-sheet selection-sheet--summary" role="dialog" aria-modal="true" tabIndex={-1} aria-labelledby="summary-title" aria-describedby="summary-help"><div className="selection-sheet__scroll"><span className="selection-sheet__handle" aria-hidden="true" /><div className="selection-sheet__header"><div><h2 id="summary-title" tabIndex={-1}>{checkoutStep === "cart" ? "Tu carrito" : "Entrega y datos"}</h2></div><button ref={dialogCloseRef} className="selection-close" type="button" onClick={closeCart} disabled={submittingOrder} aria-label="Cerrar">×</button></div><p id="summary-help" className="selection-help">{checkoutStep === "cart" ? "Revisá los productos antes de continuar." : "Elegí cómo recibir tu pedido y completá los datos."}</p>{feedbackMessage && <p className="selection-help" role="status">{feedbackMessage}</p>}{needsOrderRecovery && !submittingOrder && <button className="selection-clear" type="button" onClick={discardPendingIntent}>Descartar recuperación del intento</button>}<div className="checkout-stepper" aria-label="Pasos del checkout"><span className={checkoutStep === "cart" ? "checkout-step checkout-step--active" : "checkout-step"}>1 Carrito</span><span className={checkoutStep === "details" ? "checkout-step checkout-step--active" : "checkout-step"}>2 Entrega y datos</span></div>{lines.length === 0 ? <p className="selection-empty">Todavía no agregaste productos.</p> : <><fieldset className="selection-lines" disabled={submittingOrder}>{lines.map((line) => <div className="selection-line" key={line.id}><div><strong>{line.name}</strong>{line.modifiers.length > 0 && <small>{line.modifiers.map((modifier) => `${modifier.group}: ${modifier.option}`).join(" · ")}</small>}<span>{formatPrice(line.priceAmount)} c/u</span></div><div className="selection-line__actions"><button className="selection-edit" type="button" data-edit-line={line.id} onClick={() => editLine(line)}>Editar</button><button className="selection-remove" type="button" onClick={() => removeLine(line)} aria-label={`Quitar ${line.name} del pedido`}>Quitar</button><div className="quantity-control" aria-label={`Cantidad de ${line.name}`}><button type="button" onClick={() => line.quantity === 1 ? removeLine(line) : setLines((current) => updateSelectionQuantity(current, line.id, line.quantity - 1))} aria-label={`Quitar una unidad de ${line.name}`}>−</button><strong>{line.quantity}</strong><button type="button" onClick={() => setLines((current) => updateSelectionQuantity(current, line.id, line.quantity + 1))} aria-label={`Agregar una unidad de ${line.name}`}>+</button></div></div></div>)}</fieldset><button className="selection-clear" type="button" disabled={submittingOrder} onClick={() => pendingIntent.current ? clearSelection() : clearDialog.current?.showModal()}>Vaciar pedido</button>
+      <dialog ref={clearDialog} className="clear-cart" aria-labelledby="clear-cart-title" aria-describedby="clear-cart-help">
+        <h2 id="clear-cart-title">¿Vaciar el carrito?</h2>
+        <p id="clear-cart-help">Se borrarán los productos, las opciones y los datos de este pedido.</p>
+        <div className="selection-actions">
+          <button type="button" className="button button--secondary" onClick={() => clearDialog.current?.close()}>Conservar pedido</button>
+          <button type="button" className="button" onClick={clearSelection}>Sí, vaciar</button>
+        </div>
+      </dialog></>}{checkoutStep === "details" && <fieldset className="checkout-details" disabled={submittingOrder}><label className="checkout-name">Nombre para el pedido (opcional)<input value={customerName} onChange={(event) => { nameEdited.current = true; setCustomerName(Array.from(event.target.value).slice(0, 160).join("")); }} placeholder={customerId ? "Tu nombre de perfil" : "Cómo te llamamos"} /></label><fieldset className="checkout-options"><legend>¿Cómo querés recibirlo?</legend><label><input type="radio" name="fulfillment" checked={checkout.fulfillment === "PICKUP"} onChange={() => setCheckout(current => ({ ...current, fulfillment: "PICKUP" }))} /> Retiro</label>{menu.settings.deliveryEnabled && <label><input type="radio" name="fulfillment" checked={checkout.fulfillment === "DELIVERY"} onChange={() => setCheckout(current => ({ ...current, fulfillment: "DELIVERY" }))} /> Delivery · {formatPrice(menu.settings.deliveryFeeAmount)}</label>}</fieldset>{checkout.fulfillment === "DELIVERY" && <div className="checkout-delivery-fields">{customerId && savedAddresses.length > 0 && <label>Dirección guardada<select value="" onChange={(event) => { const address = savedAddresses.find((item) => item.id === event.target.value); if (address) setCheckout({ ...checkout, deliveryAddress: address.address, deliveryReference: address.reference ?? "" }); }}><option value="">Elegir una dirección</option>{savedAddresses.map((item) => <option value={item.id} key={item.id}>{item.label} · {item.address}</option>)}</select></label>}<label>Dirección<input required value={checkout.deliveryAddress ?? ""} onChange={(event) => setCheckout({ ...checkout, deliveryAddress: event.target.value })} /></label>{customerId && <label className="checkout-save-address"><input type="checkbox" checked={saveNewAddress} onChange={(event) => setSaveNewAddress(event.target.checked)} /> Guardar esta dirección en mi cuenta</label>}{customerId && saveNewAddress && <label>Etiqueta de la dirección<input value={addressLabel} onChange={(event) => setAddressLabel(event.target.value)} placeholder="Casa, trabajo…" maxLength={80} /></label>}<label>Referencia (opcional)<input value={checkout.deliveryReference ?? ""} onChange={(event) => setCheckout({ ...checkout, deliveryReference: event.target.value })} /></label><label>Titular de la transferencia<input required value={checkout.transferHolderName ?? ""} onChange={(event) => setCheckout({ ...checkout, transferHolderName: event.target.value })} /></label><p className="selection-help">La transferencia se verifica manualmente antes de confirmar el pedido.</p></div>}</fieldset>}</div><div className="selection-sheet__footer"><div className="selection-summary"><span>{checkoutStep === "cart" ? "Subtotal" : "Total estimado"}</span><strong>{formatPrice(total + (checkoutStep === "details" && checkout.fulfillment === "DELIVERY" ? menu.settings.deliveryFeeAmount : 0))}</strong></div>{checkoutStep === "details" && checkout.fulfillment === "DELIVERY" && <p className="selection-help">Subtotal {formatPrice(total)} · Envío {formatPrice(menu.settings.deliveryFeeAmount)}</p>}<div className="selection-actions">{lines.length === 0 ? <button className="button" type="button" onClick={closeCart}>Volver al menú</button> : checkoutStep === "cart" ? <><button className="button" type="button" onClick={() => setCheckoutStep("details")}>Continuar</button><button className="button button--secondary" type="button" onClick={closeCart}>Seguir viendo el menú</button></> : <><button className="button button--secondary" type="button" disabled={submittingOrder} onClick={() => setCheckoutStep("cart")}>Volver al carrito</button><button className="button button--whatsapp" type="button" onClick={() => void submitOrderIntent()} disabled={submittingOrder || (!operatingContext.isOpen && !needsOrderRecovery)}>{submittingOrder ? "Preparando pedido…" : <><WhatsAppIcon /><span>{needsOrderRecovery ? "Recuperar intento" : "Continuar en WhatsApp"}</span></>}</button>{operatingContext.isOpen && !needsOrderRecovery && <p className="checkout-handoff">Vamos a registrar el pedido. Después, enviá el mensaje en WhatsApp.</p>}{!operatingContext.isOpen && <p className="selection-help">{needsOrderRecovery ? "El local está cerrado. Sólo podés recuperar el intento anterior." : operatingContext.detail}</p>}</>}</div></div></section></div>}
   </> : null;
 
   return <PublicShell className="public-menu" cartCount={count} onCartClick={openCart} cartOpen={showSummary} action={cartAction} modal={dialogs}><section className="brand-pattern brand-pattern--hero brand-hero"><div className="brand-hero__copy"><p className="eyebrow">{menu.settings.businessName} · Menú digital</p><h1>Elegí tu próximo antojo</h1><p>Sabores para compartir, pedir y volver a disfrutar.</p></div></section><CategoryNav categories={visibleCategories} /><p className="sr-only" aria-live="polite">{addedProductId ? "Producto agregado al pedido" : ""}</p>
-    <div className="public-menu__content">
+    <div className="public-menu__content menu-catalog">
       <section className={`operating-status operating-status--${operatingContext.isOpen ? "open" : "closed"}`} aria-live="polite"><strong>{operatingContext.label}</strong><span>{operatingContext.detail}</span></section>
-      {feedbackMessage && !showSummary && <p className="menu-order-feedback" role="status">{feedbackMessage}</p>}
-      <label className="menu-search">Buscar en el menú<input type="search" value={searchQuery} onChange={(event) => setSearchQuery(event.target.value)} placeholder="Ej.: taco, pizza, bebida…" /></label>
-      {searchQuery.trim() && visibleCategories.length === 0 && <p className="search-empty" role="status">No encontramos productos con “{searchQuery}”. Probá con otro término.</p>}
+      {feedbackMessage && !hasDialog && <p className="menu-order-feedback" role="status">{feedbackMessage}</p>}
+      <label className="menu-search">Buscar en el menú<input ref={searchInput} type="search" value={searchQuery} onChange={(event) => setSearchQuery(event.target.value)} placeholder="Ej.: taco, pizza, bebida…" /></label>
+      {searchQuery.trim() && visibleCategories.length === 0 && <div className="search-empty">
+        <p role="status">No encontramos productos con “{searchQuery}”. Probá con otro término.</p>
+        <button type="button" className="button button--secondary" onClick={() => { setSearchQuery(""); searchInput.current?.focus(); }}>Ver todo el menú</button>
+      </div>}
       {featured.length > 0 && <section className="menu-section menu-section--featured" aria-labelledby="featured-heading"><h2 id="featured-heading">Destacados</h2>{featured.map((product) => <FeaturedProductCard key={product.id} product={product} onAdd={addProduct} added={addedProductId === product.id} />)}</section>}
       {visibleCategories.map((category) => <section className="menu-section" id={`category-${category.id}`} key={category.id} aria-labelledby={`heading-${category.id}`}><h2 id={`heading-${category.id}`}>{category.name}</h2><div className="product-list">{category.products.map((product) => <ProductCard key={product.id} product={product} onAdd={addProduct} added={addedProductId === product.id} />)}</div></section>)}
-      <SaucesInfo />
+      {!searchQuery.trim() && <SaucesInfo />}
     </div>
   </PublicShell>;
 }

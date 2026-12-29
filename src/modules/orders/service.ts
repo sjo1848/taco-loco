@@ -1,6 +1,6 @@
 import { AppError } from "@/lib/errors";
 import { db } from "@/lib/db";
-import { assertValidTransition, orderFulfillmentSchema, orderStatusSchema, type OrderStatus } from "@/modules/orders/model";
+import { assertValidTransition, publicMenuOrderNote, orderFulfillmentSchema, orderStatusSchema, type OrderStatus } from "@/modules/orders/model";
 import { z } from "zod";
 import { publishOrderEvent } from "@/modules/orders/live-events";
 import { isD1Runtime } from "@/lib/runtime";
@@ -212,7 +212,7 @@ export async function createPublicOrderIntent(input: unknown, customerId: string
   if (parsed.fulfillment === "DELIVERY" && !settings.deliveryEnabled) throw new AppError("DELIVERY_UNAVAILABLE", "El delivery no está disponible en este momento.", 400);
   const deliveryFeeAmount = parsed.fulfillment === "DELIVERY" ? settings.deliveryFeeAmount : 0;
   try {
-    const result = await createManualOrder({ fulfillment: parsed.fulfillment, customerName: parsed.customerName ?? null, customerPhone: null, tableLabel: null, notes: "Intención registrada desde el menú. Confirmar recepción por WhatsApp.", adjustmentAmount: deliveryFeeAmount, lines: parsed.lines }, null, parsed.clientReference, "Intención preparada desde el menú público", "PUBLIC_MENU", { verificationStatus: "PENDING", paymentStatus: parsed.fulfillment === "DELIVERY" ? "PENDING" : "NOT_REQUIRED", deliveryAddress: parsed.deliveryAddress ?? null, deliveryReference: parsed.deliveryReference ?? null, deliveryFeeAmount, transferHolderName: parsed.transferHolderName ?? null, publicTrackingToken: createPublicTrackingToken(), customerId });
+    const result = await createManualOrder({ fulfillment: parsed.fulfillment, customerName: parsed.customerName ?? null, customerPhone: null, tableLabel: null, notes: publicMenuOrderNote, adjustmentAmount: deliveryFeeAmount, lines: parsed.lines }, null, parsed.clientReference, "Intención preparada desde el menú público", "PUBLIC_MENU", { verificationStatus: "PENDING", paymentStatus: parsed.fulfillment === "DELIVERY" ? "PENDING" : "NOT_REQUIRED", deliveryAddress: parsed.deliveryAddress ?? null, deliveryReference: parsed.deliveryReference ?? null, deliveryFeeAmount, transferHolderName: parsed.transferHolderName ?? null, publicTrackingToken: createPublicTrackingToken(), customerId });
     if (result.reused) assertReplay(result.order);
     return result;
   } catch (error) {

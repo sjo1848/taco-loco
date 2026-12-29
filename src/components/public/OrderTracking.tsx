@@ -6,10 +6,12 @@ import Link from "next/link";
 import { terminalTrackingStages, type PublicOrderTracking } from "@/modules/orders/public-tracking";
 import { finishTrackingHandoff, onCustomerSessionChange } from "@/modules/orders/tracking-resume";
 import { initialTrackingPollDelay, maxTrackingPollDelay, nextTrackingPollDelay } from "./tracking-polling";
+import { takeMessageReturn } from "./whatsapp-handoff";
 import { PublicShell } from "@/components/public/PublicShell";
 function formatPrice(amount: number) { return new Intl.NumberFormat("es-AR", { style: "currency", currency: "ARS", maximumFractionDigits: 0 }).format(amount); }
 export function OrderTracking({ initial, privateOrderId, children }: { initial: PublicOrderTracking; privateOrderId?: string; children?: React.ReactNode }) {
   const [tracking, setTracking] = useState(initial);
+  const [messageHref, setMessageHref] = useState<string | null>(null);
   const [denied, setDenied] = useState(false);
   const [checkingAccess, setCheckingAccess] = useState(Boolean(privateOrderId));
   const [error, setError] = useState(false);
@@ -23,7 +25,17 @@ export function OrderTracking({ initial, privateOrderId, children }: { initial: 
   const inFlight = useRef(false);
 
   useEffect(() => {
-    if (!privateOrderId) finishTrackingHandoff(window.location.pathname);
+    if (privateOrderId) return;
+    finishTrackingHandoff(window.location.pathname);
+    const clear = () => setMessageHref(null);
+    const unsubscribe = onCustomerSessionChange(clear);
+    const timer = window.setTimeout(() => setMessageHref(takeMessageReturn()), 0);
+    window.addEventListener("pagehide", clear);
+    return () => {
+      window.clearTimeout(timer);
+      window.removeEventListener("pagehide", clear);
+      unsubscribe();
+    };
   }, [privateOrderId]);
 
   async function reportPayment() {
@@ -97,6 +109,11 @@ export function OrderTracking({ initial, privateOrderId, children }: { initial: 
     <section className="brand-pattern brand-pattern--hero tracking-hero"><div className="public-menu__content"><Link className="tracking-back" href="/pedidos"><span aria-hidden="true">‹</span> Volver a Pedidos</Link><p className="eyebrow">Taco Loco · Seguimiento</p><h1>Pedido {tracking.orderCode}</h1>
       <section className={`tracking-current tracking-current--active${statusChanged ? " tracking-current--changed" : ""}`} aria-labelledby="tracking-current-title" aria-describedby="tracking-current-message"><p className="eyebrow">Estado actual</p><h2 id="tracking-current-title">{tracking.title}</h2><p id="tracking-current-message">{tracking.message}</p></section></div></section>
     <div className="public-menu__content">
+      {!privateOrderId && messageHref && (tracking.currentStage === "WAITING_CONFIRMATION" || tracking.currentStage === "WAITING_PAYMENT_CONFIRMATION") &&
+        <div className="tracking-resume">
+          <p>¿Te quedó pendiente enviar el mensaje?</p>
+          <a className="button button--whatsapp" href={messageHref} target="_blank" rel="noreferrer">Retomar mensaje en WhatsApp</a>
+        </div>}
       {error && <p role="status">Estamos intentando actualizar el estado…</p>}
       {tracking.fulfillment === "DELIVERY" && tracking.currentStage === "WAITING_PAYMENT_CONFIRMATION" && <section className="tracking-payment" aria-labelledby="tracking-payment-title"><h2 id="tracking-payment-title">¿Ya hiciste la transferencia?</h2><p>Informalo para que el local revise el ingreso. La confirmación final la realiza el operador.</p><button className="button" type="button" disabled={reportingPayment} onClick={() => void reportPayment()}>{reportingPayment ? "Informando…" : "Informé la transferencia"}</button>{paymentMessage && <p role="status">{paymentMessage}</p>}</section>}
       <section className="tracking-history" aria-labelledby="tracking-history-title"><h2 id="tracking-history-title">Historial</h2><ol>{tracking.history.map((event, index) => <li key={`${event.at}-${event.stage}-${index}`}><strong>{event.label}</strong><time dateTime={event.at} suppressHydrationWarning>{formatTrackingTime(event.at)}</time></li>)}</ol></section>

@@ -17,6 +17,20 @@ function localDateParts(date: Date) {
   return { day: day < 0 ? 0 : day, time: `${parts.find((part) => part.type === "hour")?.value ?? "00"}:${parts.find((part) => part.type === "minute")?.value ?? "00"}` };
 }
 
+const weekdays = ["domingo", "lunes", "martes", "miércoles", "jueves", "viernes", "sábado"];
+
+function nextOpening(schedule: WeeklyScheduleEntry[], local: ReturnType<typeof localDateParts>) {
+  // Include the same weekday next week when it is the only enabled shift.
+  for (let offset = 0; offset <= 7; offset++) {
+    const day = (local.day + offset) % 7;
+    const shift = schedule.find((entry) => entry.day === day);
+    if (!shift?.enabled || (offset === 0 && shift.open <= local.time)) continue;
+    const when = offset === 0 ? "hoy" : offset === 1 ? "mañana" : `el ${weekdays[day]}`;
+    return `Abrimos ${when} a las ${shift.open}.`;
+  }
+  return "Podés consultar el menú.";
+}
+
 export function getOperatingContext(settings: { acceptingOrders: boolean; statusMessage: string | null; weeklySchedule: unknown }, now = new Date()): OperatingContext {
   const weeklySchedule = normalizeWeeklySchedule(settings.weeklySchedule);
   const hasAutomaticSchedule = weeklySchedule.some((entry) => entry.enabled);
@@ -29,6 +43,6 @@ export function getOperatingContext(settings: { acceptingOrders: boolean; status
   const isOpen = settings.acceptingOrders && (!hasAutomaticSchedule || withinSchedule);
   const status = !settings.acceptingOrders ? "PAUSED" : isOpen ? "OPEN" : "CLOSED";
   const label = status === "OPEN" ? "Estamos tomando pedidos" : status === "PAUSED" ? "Pedidos pausados" : "Fuera de horario";
-  const detail = status === "OPEN" ? (settings.statusMessage || "Podés armar tu pedido y enviarlo por WhatsApp.") : status === "PAUSED" ? "No estamos tomando pedidos en este momento. Podés consultar el menú." : "No estamos tomando pedidos en este momento. Revisá nuestros horarios para volver a pedir.";
+  const detail = status === "OPEN" ? (settings.statusMessage || "Podés armar tu pedido y enviarlo por WhatsApp.") : status === "PAUSED" ? "No estamos tomando pedidos en este momento. Podés consultar el menú." : `No estamos tomando pedidos. ${nextOpening(weeklySchedule, local)}`;
   return { acceptingOrders: settings.acceptingOrders, isOpen, status, label, detail, weeklySchedule };
 }

@@ -27,6 +27,21 @@ describe("operating context", () => {
     expect(getOperatingContext(settings, new Date("2026-11-07T05:01:00Z")).isOpen).toBe(false);
   });
 
+  it("shows the next local opening before the shift and after midnight", () => {
+    const settings = { acceptingOrders: true, statusMessage: null, weeklySchedule };
+    expect(getOperatingContext(settings, new Date("2026-11-07T02:37Z")).detail).toContain("mañana a las 10:00");
+    expect(getOperatingContext(settings, new Date("2026-11-07T03:01Z")).detail).toContain("hoy a las 10:00");
+    expect(getOperatingContext({ ...settings, acceptingOrders: false }, new Date("2026-11-07T03:01Z")).detail).not.toContain("Abrimos");
+  });
+
+  it("skips disabled days and wraps to the only shift next week", () => {
+    const schedule = weeklySchedule.map(entry => ({ ...entry, enabled: entry.day === 5, open: "18:30" }));
+    const settings = { acceptingOrders: true, statusMessage: null, weeklySchedule: schedule };
+    for (const date of ["2026-11-07T02:37Z", "2026-11-08T03:01Z"]) {
+      expect(getOperatingContext(settings, new Date(date)).detail).toContain("el viernes a las 18:30");
+    }
+  });
+
   it("honors the previous shift even if the new day is disabled", () => {
     const schedule = weeklySchedule.map((entry) => entry.day === 5 ? { ...entry, close: "02:00" } : entry.day === 6 ? { ...entry, enabled: false } : entry);
     const settings = { acceptingOrders: true, statusMessage: null, weeklySchedule: schedule };

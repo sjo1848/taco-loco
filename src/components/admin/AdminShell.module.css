@@ -251,3 +251,11 @@
 @keyframes admin-skeleton-shimmer{to{background-position-x:-220%}}
 @media(prefers-reduced-motion:reduce){.shell :global(.admin-skeleton-card),.shell :global(.admin-skeleton-row){animation:none;background:#edf1ed}}
 @media(min-width:700px){.shell :global(.catalog-toolbar){grid-template-columns:2fr 1fr 1fr}.shell :global(.catalog-product){grid-template-columns:88px minmax(0,1fr) 280px;gap:16px}.shell :global(.catalog-product__image){width:88px;height:88px}.shell :global(.catalog-product__actions){grid-column:3;grid-template-columns:1fr 1fr}}
+
+.shell :global(.operation-heading__right) { width:100%; justify-content:space-between; }
+.shell :global(a.admin-button) { display:inline-flex; align-items:center; justify-content:center; text-decoration:none; }
+.shell :global(.admin-order-detail .detail-note) { overflow-wrap:anywhere; }
+@media (max-width:600px) {
+  .shell :global(.admin-attention .inbox-tabs) { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); }
+  .shell :global(.admin-attention .inbox-tabs button) { justify-content:space-between; padding:6px 10px; font-size:14px; white-space:normal; }
+}

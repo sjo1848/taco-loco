@@ -42,7 +42,7 @@ async function snapshot(page, width, name) {
   if (mode === "candidate") assert(layout.root <= layout.width + 1, `${name} horizontal overflow ${layout.root} at ${width}`);
   report.views.push({ width, name, overflow: layout.root - layout.width });
   await page.screenshot({ path: join(output, `${width}-${name}.png`), animations: "disabled" });
-  if (mode === "candidate" && width === 390 && ["producto","delivery","cuenta","datos","direcciones","favoritos"].includes(name)) {
+  if (mode === "candidate" && width === 390 && ["menu","producto","carrito","delivery","confirmacion","cuenta","datos","direcciones","favoritos"].includes(name)) {
     const result = await new AxeBuilder({page}).withTags(["wcag2a","wcag2aa","wcag21a","wcag21aa"]).analyze();
     report.accessibility[name] = result.violations.map(({id,impact,nodes}) => ({id,impact,targets:nodes.map(({target})=>target)}));
   }
@@ -52,7 +52,7 @@ async function menu(page) {
   await page.getByRole("searchbox").waitFor();
 }
 async function addTaco(page) {
-  await page.getByRole("article").filter({ has: page.getByRole("heading", { name: "QA Taco", exact: true }) }).getByRole("button", { name: "Agregar", exact: true }).first().click();
+  await page.getByRole("article").filter({ has: page.getByRole("heading", { name: "QA Taco", exact: true }) }).getByRole("button", { name: polished ? "Agregar QA Taco" : "Agregar", exact: true }).first().click();
   await modal(page).getByRole("button", { name: "Picante", exact: true }).click();
 }
 async function cart(page) {
@@ -91,7 +91,10 @@ try {
       assert.equal(await categories.locator('[aria-current="location"]').textContent(),"QA");
       await page.getByRole("searchbox").fill("sin resultados qa");
       await page.getByText(/No encontramos productos/).waitFor();
-      await page.getByRole("searchbox").fill("");
+      if (polished) {
+        await page.getByRole("button",{name:"Ver todo el menú"}).click();
+        assert(await page.getByRole("searchbox").evaluate(el=>document.activeElement===el && el.value===""));
+      } else await page.getByRole("searchbox").fill("");
     }
     if (polished) {
       await page.getByRole("heading",{name:"Destacados",exact:true}).waitFor();
@@ -100,8 +103,8 @@ try {
       assert.equal(await taco.locator(".availability").count(),0);
       assert.equal(await taco.getByText("Picante",{exact:false}).count(),0);
       const soldOut = page.getByRole("article").filter({has:page.getByRole("heading",{name:"Agua QA",exact:true})});
-      assert.equal(await soldOut.getByText("Agotado",{exact:true}).count(),1);
-      assert(await soldOut.getByRole("button",{name:"Agotado",exact:true}).isDisabled());
+      assert.equal(await soldOut.getByText(/^Agotado/).count(),1);
+      assert(await soldOut.getByRole("button",{name:"Agotado Agua QA",exact:true}).isDisabled());
     }
     await snapshot(page,width,"menu");
     report.network[`${width}-menu-guest`] = network; network = null;
@@ -166,12 +169,12 @@ try {
     await modal(page).getByRole("radio",{name:/Delivery/}).check();
     await modal(page).getByRole("textbox",{name:"Dirección",exact:true}).fill("Dirección sintética");
     await modal(page).getByRole("textbox",{name:"Titular de la transferencia",exact:true}).fill("Titular sintético");
-    await modal(page).getByRole("button",{name:"Enviar pedido",exact:true}).scrollIntoViewIfNeeded();
+    await modal(page).getByRole("button",{name:polished ? "Continuar en WhatsApp" : "Enviar pedido",exact:true}).scrollIntoViewIfNeeded();
     await snapshot(page,width,"delivery");
     if(mode==="candidate" && width===390) {
       await page.setViewportSize({width,height:480});
       await modal(page).getByRole("textbox",{name:"Titular de la transferencia",exact:true}).focus();
-      const submit=await modal(page).getByRole("button",{name:"Enviar pedido",exact:true}).boundingBox();
+      const submit=await modal(page).getByRole("button",{name:polished ? "Continuar en WhatsApp" : "Enviar pedido",exact:true}).boundingBox();
       assert(submit && submit.y>=0 && submit.y+submit.height<=480);
       await page.setViewportSize({width,height:900});
     }
@@ -267,14 +270,20 @@ try {
         await cart(guest.page);
         await modal(guest.page).getByRole("button",{name:continueLabel,exact:true}).click();
         const response = guest.page.waitForResponse(r => new URL(r.url()).pathname === "/api/orders/intents" && r.request().method() === "POST");
-        await modal(guest.page).getByRole("button",{name:"Enviar pedido",exact:true}).click();
+        await modal(guest.page).getByRole("button",{name:polished ? "Continuar en WhatsApp" : "Enviar pedido",exact:true}).click();
         assert.equal((await response).status(),201);
-        const confirmation=guest.page.getByRole("dialog",{name:polished ? "Pedido registrado" : "¡Listo, tu pedido está armado!",exact:true});
+        const confirmation=guest.page.getByRole("dialog",{name:polished ? "Falta la confirmación del local" : "¡Listo, tu pedido está armado!",exact:true});
         await confirmation.waitFor();
         if (polished) {
-          await confirmation.getByText(/^Pedido TL-\d+\. Pendiente de confirmación del local\. El mensaje está preparado en WhatsApp; confirmá el envío desde la aplicación\.$/).waitFor();
+          await confirmation.getByText(/^Pedido TL-\d+ · Registrado$/).waitFor();
+          await confirmation.getByText(/enviá el mensaje en WhatsApp/).waitFor();
           await confirmation.getByText("Total registrado",{exact:true}).waitFor();
-          assert.deepEqual(await confirmation.locator(".selection-actions > *").allTextContents(),["Ver seguimiento","Volver a WhatsApp",...(width < 768 ? ["Abrir WhatsApp Web"] : []),"Copiar mensaje","Volver al menú"]);
+          const help = confirmation.locator("summary");
+          assert.equal(await confirmation.getByRole("button",{name:"Copiar mensaje"}).count(),0);
+          await help.click();
+          assert.deepEqual(await confirmation.locator(".selection-actions a, .selection-actions button").allTextContents(),["Ver seguimiento","Volver a WhatsApp",...(width < 768 ? ["Abrir WhatsApp Web"] : []),"Copiar mensaje","Volver al menú"]);
+          await confirmation.getByRole("button",{name:"Copiar mensaje"}).waitFor();
+          await help.click();
         }
         await snapshot(guest.page,width,"confirmacion");
         if(polished) {
