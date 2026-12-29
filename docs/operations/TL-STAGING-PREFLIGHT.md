@@ -28,13 +28,19 @@ pnpm exec playwright install chromium firefox
 pnpm qa:staging:assets
 ```
 
-Desde sesiones limpias, el control abre el menú, la cuenta pública y el login administrativo a 390 px. Sólo admite lecturas del origen de staging. Verifica las descargas de scripts y estilos, excepciones de página, respuestas 5xx y el primer clic en Agregar. Registra los nombres de los recursos fallidos, el estado y el Ray ID cuando existen. Una respuesta de caché puede no generar una invocación observable en Tail. Una prueba posterior satisfactoria no descarta un incidente registrado en la primera carga.
+Desde sesiones limpias, el control abre el menú, la cuenta pública y el login administrativo a 390 px. Sólo admite lecturas del origen de staging. Verifica las descargas de scripts, estilos, imágenes y fuentes, las excepciones de página, las respuestas 5xx y el primer clic en Agregar. En el menú también comprueba que se haya cargado la portada y que el navegador reconozca Bebas Neue y los tres pesos de Poppins. Registra los nombres de los recursos fallidos, el estado y el Ray ID cuando existen. Una respuesta de caché puede no generar una invocación observable en Tail. Una prueba posterior satisfactoria no descarta un incidente registrado en la primera carga.
+
+Si el menú responde 200 pero un recurso falla, guardar el informe inicial con el Ray ID, el nombre del archivo y la versión activa. Comparar el archivo remoto con el del paquete verificado y repetir el control desde sesiones nuevas. Conservar los dos resultados. Si el menú sigue sin responder, revisar la reversión de staging en la evidencia de la versión. No purgar la caché ni modificar D1 como parte de esta comprobación.
 
 Revisar los títulos repetidos con el responsable de catálogo. No eliminar productos ni pedidos durante el control. El script `qa:staging` tiene un alcance diferente y puede crear un pedido.
 
-## Estado del 29 de diciembre de 2026
+## Identidad visual del 29 de diciembre de 2026
 
-La [versión activa 6e9246f](../evidence/TL-STAGING-6E9246F-2026-12-29.md) incluye los cambios de menú, carrito, retorno de WhatsApp y panel. En un teléfono de prueba, volvé de WhatsApp sin enviar. Antes de recargar, comprobá que «Retomar mensaje en WhatsApp» recupera el mismo pedido. La dirección y el titular deben conservarse al alternar entre delivery y retiro, y quedar fuera del mensaje de retiro.
+La [versión activa 5d72160](../evidence/TL-STAGING-5D72160-2026-12-29.md) actualiza la presentación del recorrido de compra. En celular, revisar que el nombre y precio del producto se lean completos, que la salsa elegida muestre la tilde y que se pueda retomar el pedido.
+
+## Versión anterior del 29 de diciembre de 2026
+
+La [versión 6e9246f](../evidence/TL-STAGING-6E9246F-2026-12-29.md) incluye los cambios de menú, carrito, retorno de WhatsApp y panel. En un teléfono de prueba, volvé de WhatsApp sin enviar. Antes de recargar, comprobá que «Retomar mensaje en WhatsApp» recupera el mismo pedido. La dirección y el titular deben conservarse al alternar entre delivery y retiro, y quedar fuera del mensaje de retiro.
 
 ## Estado al cierre del 28 de diciembre de 2026
 

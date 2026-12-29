@@ -4,10 +4,10 @@
   "sourceRepo": "sjo1848/taco-loco-foodtrack",
   "sourceSha": "a9a9e2c1c70d2a654f7d6b181bf2b18778b49f48",
   "targetBranch": "rework/tl-order-tracking-return-p0",
-  "technicalCandidate": "6e9246f60fc4afda1bcfd45c7a58d2fa5e7fc227",
+  "technicalCandidate": "5d721608fd8d6a5aa510c14ede2bd76c17da0309",
   "executionHead": "DYNAMIC_GIT_HEAD",
   "stage": "STAGING_ACCEPTANCE_PENDING",
-  "remoteIntegration": "INTEGRATED_THROUGH_PR_124",
+  "remoteIntegration": "INTEGRATED_THROUGH_PR_126",
   "stagingWorker": "taco-loco-staging-20260913",
   "stagingD1": "taco-loco-staging-20260913",
   "stagingD1Id": "266d23b2-4056-41c0-82d9-4f063ba48d78",
@@ -23,7 +23,7 @@
     "publishedProducts": 26,
     "availableProducts": 25,
     "repeatedTitles": [],
-    "evidence": "docs/evidence/TL-STAGING-6E9246F-2026-12-29.md"
+    "evidence": "docs/evidence/TL-STAGING-5D72160-2026-12-29.md"
   },
   "catalogParityEvidence": "docs/evidence/TL-STAGING-CATALOG-PARITY-2026-09-13.md",
   "catalogFinalCategories": 7,
@@ -41,7 +41,7 @@
   "costPosture": "COST_0_FREE_TIER_TARGET",
   "production": "NOT_AUTHORIZED",
   "currentIssue": 93,
-  "currentPullRequest": 124,
+  "currentPullRequest": 126,
   "currentBaseBranch": "rework/tl-order-tracking-return-p0",
   "currentBranch": "rework/tl-order-tracking-return-p0",
   "currentHead": "DYNAMIC_GIT_HEAD",
@@ -100,7 +100,7 @@
   "stagingStaticAssetsEvidence": "docs/evidence/TL-STAGING-STATIC-PRODUCT-ASSETS-2026-09-13.md",
   "stagingStaticAssetsReal": 26,
   "stagingStaticAssetsPlaceholder": 5,
-  "stagingDeploymentVersion": "64af3732-3d26-46fb-b3de-9b614836945d",
+  "stagingDeploymentVersion": "3a12901f-7650-4981-81d5-034462d206ac",
   "orderFlowHld": "HUMAN_REVIEW_CLOSED",
   "orderFlowHldPath": "docs/product/TL-HIGH-LEVEL-WORKFLOWS.md",
   "orderFlowTaskContract": "STAGES_BCD_IMPLEMENTED_STAGING_ONLY",
@@ -227,15 +227,15 @@
     "asOf": "2026-12-29",
     "branch": "rework/tl-order-tracking-return-p0",
     "integratedBase": "5255a8a77a4518756f4e922d3edd445654ec5f4d",
-    "lastVerifiedStagingVersion": "64af3732-3d26-46fb-b3de-9b614836945d",
-    "lastVerifiedStagingDeployment": "3a899d46-37de-44c6-9df5-c90ffa5bb71a",
+    "lastVerifiedStagingVersion": "3a12901f-7650-4981-81d5-034462d206ac",
+    "lastVerifiedStagingDeployment": "0c4448d7-680c-41e1-8b3e-f84947b35b77",
     "stagingActivationOfCandidate": true,
-    "evidence": "docs/evidence/TL-STAGING-6E9246F-2026-12-29.md",
-    "applicationSha": "6e9246f60fc4afda1bcfd45c7a58d2fa5e7fc227",
-    "previousStagingVersion": "b1c43608-901e-4985-b415-6aa38f1fa3a2",
+    "evidence": "docs/evidence/TL-STAGING-5D72160-2026-12-29.md",
+    "applicationSha": "5d721608fd8d6a5aa510c14ede2bd76c17da0309",
+    "previousStagingVersion": "64af3732-3d26-46fb-b3de-9b614836945d",
     "automaticWorkersBuilds": "FAILED_LOG_ACCESS_403",
     "quality": "PASS",
-    "publicStaging": "PASS_ON_REPEAT_INITIAL_SCRIPT_404_UNRESOLVED",
+    "publicStaging": "PASS_ON_REPEAT_INITIAL_ASSET_404_UNRESOLVED",
     "twoOperatorsStaging": "VERIFIED_ON_C668F78_TEMPORARY_OPERATORS_REVOKED"
   },
   "issue47": {
@@ -261,5 +261,5 @@
     "evidence": "docs/evidence/TL-ISSUE-47-S6-S8-STAGING-2026-11-06.md",
     "production": "NOT_AUTHORIZED"
   },
-  "resumePoint": "Staging at 6e9246f60fc4afda1bcfd45c7a58d2fa5e7fc227. Validate two operators, physical WhatsApp, Google isolation, acceptance and pilot operations. Investigate automatic Workers Builds. Production remains blocked."
+  "resumePoint": "Staging at 5d721608fd8d6a5aa510c14ede2bd76c17da0309. Validate two operators, physical WhatsApp, Google isolation, acceptance and pilot operations. Investigate automatic Workers Builds. Production remains blocked."
 }
