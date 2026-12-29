@@ -42,7 +42,7 @@ async function snapshot(page, width, name) {
   if (mode === "candidate") assert(layout.root <= layout.width + 1, `${name} horizontal overflow ${layout.root} at ${width}`);
   report.views.push({ width, name, overflow: layout.root - layout.width });
   await page.screenshot({ path: join(output, `${width}-${name}.png`), animations: "disabled" });
-  if (mode === "candidate" && width === 390 && ["producto","delivery","cuenta","datos","direcciones","favoritos"].includes(name)) {
+  if (mode === "candidate" && width === 390 && ["menu","producto","carrito","delivery","confirmacion","cuenta","datos","direcciones","favoritos"].includes(name)) {
     const result = await new AxeBuilder({page}).withTags(["wcag2a","wcag2aa","wcag21a","wcag21aa"]).analyze();
     report.accessibility[name] = result.violations.map(({id,impact,nodes}) => ({id,impact,targets:nodes.map(({target})=>target)}));
   }
