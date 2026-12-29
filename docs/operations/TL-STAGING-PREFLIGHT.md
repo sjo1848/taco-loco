@@ -32,7 +32,13 @@ Desde sesiones limpias, el control abre el menú, la cuenta pública y el login 
 
 Revisar los títulos repetidos con el responsable de catálogo. No eliminar productos ni pedidos durante el control. El script `qa:staging` tiene un alcance diferente y puede crear un pedido.
 
-## Evidencia del 28 de diciembre de 2026
+## Estado al cierre del 28 de diciembre de 2026
+
+La [versión activa a5a74b7](../evidence/TL-STAGING-A5A74B7-2026-12-28.md) corrige la hora de los pedidos. Confirmar el día y la hora de Argentina en el historial, el detalle y el seguimiento.
+
+El [registro de activación de c668f78](../evidence/TL-STAGING-C668F78-2026-12-28.md) documenta el pedido controlado con dos sesiones independientes, la recuperación de la conexión y la desactivación de ambos administradores temporales. Quedó una sola ficha pública de Papas fritas. El catálogo tiene 26 fichas, 25 disponibles. Revisar los 54 pedidos recibidos antes de contar ventas del piloto.
+
+## Evidencia anterior del 28 de diciembre de 2026 para 3233b86
 
 La aplicación `3233b8631c0c9d4054a2cedb227c64e730fc418c` estaba activa en la versión `e114e4ad-835a-4dd9-bc63-acf08bb418dd`. El dry-run produjo 1251,31 KiB gzip. Las seis páginas probadas entre los dos navegadores cargaron 82 scripts y 14 hojas de estilo sin fallos. Las dos sesiones abrieron la ficha de producto. La prueba inicial usaba inactividad total de la red y agotó la espera en dos páginas de Chromium. El control final espera los recursos de scripts y estilos y falla cuando quedan descargas pendientes.
 
