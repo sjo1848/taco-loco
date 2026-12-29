@@ -6,6 +6,8 @@ import { prepareMessageReturn } from "./whatsapp-handoff";
 import { CategoryNav } from "@/components/public/CategoryNav";
 import { FeaturedProductCard } from "@/components/public/FeaturedProductCard";
 import { Search } from "lucide-react";
+import type { OperatingContext } from "@/modules/settings/operating-context";
+import { MenuHours } from "./MenuHours";
 import { MenuHero } from "./MenuHero";
 import { ProductCard, ProductPhoto } from "@/components/public/ProductCard";
 import { SaucesInfo } from "@/components/public/SaucesInfo";
@@ -16,7 +18,7 @@ import { activeTrackingStorageKey, createTrackingReference, finishTrackingHandof
 import { buildWhatsAppAppUrl, buildWhatsAppMessageWithCheckout, buildWhatsAppUrl, checkoutIntentStorageKey, createClientReference, addSelectionLine, lineId, removeSelectionLine, selectionCount, selectionTotal, updateSelectionQuantity, type CheckoutDetails, type SelectionLine } from "@/modules/selection/model";
 
 type Product = { id: string; name: string; description: string | null; priceAmount: number; available: boolean; featured: boolean; imageKey: string | null; imageAlt: string | null; modifiers: Array<{ name: string; required: boolean; minSelections: number | null; maxSelections: number | null; options: string[] }> };
-type Menu = { settings: { businessName: string; whatsappUrl: string; deliveryEnabled: boolean; deliveryFeeAmount: number; operatingContext: { isOpen: boolean; label: string; detail: string } }; categories: Array<{ id: string; name: string; slug: string; products: Product[] }> };
+type Menu = { settings: { businessName: string; whatsappUrl: string; deliveryEnabled: boolean; deliveryFeeAmount: number; operatingContext: OperatingContext }; categories: Array<{ id: string; name: string; slug: string; products: Product[] }> };
 type CompletedOrder = { number: number; lines: SelectionLine[]; total: number; whatsappHref: string; whatsappAppHref: string; trackingHref: string; message: string; ownerId?: string; sessionGeneration: string | null };
 type CustomerSession = { authenticated?: boolean; customer?: { id?: string; displayName?: string | null } };
 
@@ -740,9 +742,12 @@ export function MenuExperience({ menu }: { menu: Menu }) {
   return <PublicShell className="public-menu" cartCount={count} onCartClick={openCart} cartOpen={showSummary} action={cartAction} modal={dialogs}>
     <MenuHero businessName={menu.settings.businessName} />
     <div className="menu-tools">
-      <section className={`operating-status operating-status--${operatingContext.isOpen ? "open" : "closed"}`} aria-live="polite">
-        <strong>{operatingContext.label}</strong><span>{operatingContext.detail}</span>
-      </section>
+      <div className="menu-availability">
+        <section className={`operating-status operating-status--${operatingContext.isOpen ? "open" : "closed"}`} aria-live="polite">
+          <strong>{operatingContext.label}</strong><span>{operatingContext.detail}</span>
+        </section>
+        <MenuHours schedule={operatingContext.weeklySchedule} />
+      </div>
       <label className="menu-search">
         <Search aria-hidden="true" size={20} />
         <span className="sr-only">Buscar en el menú</span>
