@@ -4,10 +4,10 @@
   "sourceRepo": "sjo1848/taco-loco-foodtrack",
   "sourceSha": "a9a9e2c1c70d2a654f7d6b181bf2b18778b49f48",
   "targetBranch": "rework/tl-order-tracking-return-p0",
-  "technicalCandidate": "3233b8631c0c9d4054a2cedb227c64e730fc418c",
+  "technicalCandidate": "6e9246f60fc4afda1bcfd45c7a58d2fa5e7fc227",
   "executionHead": "DYNAMIC_GIT_HEAD",
   "stage": "STAGING_ACCEPTANCE_PENDING",
-  "remoteIntegration": "INTEGRATED_PR_113_TO_118",
+  "remoteIntegration": "INTEGRATED_THROUGH_PR_124",
   "stagingWorker": "taco-loco-staging-20260913",
   "stagingD1": "taco-loco-staging-20260913",
   "stagingD1Id": "266d23b2-4056-41c0-82d9-4f063ba48d78",
@@ -17,13 +17,13 @@
   "catalogParity": "REVALIDATION_PENDING",
   "catalogBaselineAsOf": "2026-09-13",
   "catalogObserved": {
-    "asOf": "2026-12-28",
+    "asOf": "2026-12-29",
     "activeCategories": 8,
     "visibleCategories": 7,
-    "publishedProducts": 27,
-    "availableProducts": 26,
-    "repeatedTitles": ["Papas fritas"],
-    "evidence": "docs/operations/TL-STAGING-PREFLIGHT.md"
+    "publishedProducts": 26,
+    "availableProducts": 25,
+    "repeatedTitles": [],
+    "evidence": "docs/evidence/TL-STAGING-6E9246F-2026-12-29.md"
   },
   "catalogParityEvidence": "docs/evidence/TL-STAGING-CATALOG-PARITY-2026-09-13.md",
   "catalogFinalCategories": 7,
@@ -41,7 +41,7 @@
   "costPosture": "COST_0_FREE_TIER_TARGET",
   "production": "NOT_AUTHORIZED",
   "currentIssue": 93,
-  "currentPullRequest": 118,
+  "currentPullRequest": 124,
   "currentBaseBranch": "rework/tl-order-tracking-return-p0",
   "currentBranch": "rework/tl-order-tracking-return-p0",
   "currentHead": "DYNAMIC_GIT_HEAD",
@@ -100,7 +100,7 @@
   "stagingStaticAssetsEvidence": "docs/evidence/TL-STAGING-STATIC-PRODUCT-ASSETS-2026-09-13.md",
   "stagingStaticAssetsReal": 26,
   "stagingStaticAssetsPlaceholder": 5,
-  "stagingDeploymentVersion": "e114e4ad-835a-4dd9-bc63-acf08bb418dd",
+  "stagingDeploymentVersion": "64af3732-3d26-46fb-b3de-9b614836945d",
   "orderFlowHld": "HUMAN_REVIEW_CLOSED",
   "orderFlowHldPath": "docs/product/TL-HIGH-LEVEL-WORKFLOWS.md",
   "orderFlowTaskContract": "STAGES_BCD_IMPLEMENTED_STAGING_ONLY",
@@ -224,19 +224,19 @@
   "finalRoadmapRemoteActions": "NOT_PERFORMED",
   "finalRoadmapCI": "PASS_41560178008",
   "stabilization": {
-    "asOf": "2026-12-28",
+    "asOf": "2026-12-29",
     "branch": "rework/tl-order-tracking-return-p0",
     "integratedBase": "5255a8a77a4518756f4e922d3edd445654ec5f4d",
-    "lastVerifiedStagingVersion": "e114e4ad-835a-4dd9-bc63-acf08bb418dd",
-    "lastVerifiedStagingDeployment": "95247261-ba3b-4946-a7fb-334e507bb0b4",
+    "lastVerifiedStagingVersion": "64af3732-3d26-46fb-b3de-9b614836945d",
+    "lastVerifiedStagingDeployment": "3a899d46-37de-44c6-9df5-c90ffa5bb71a",
     "stagingActivationOfCandidate": true,
-    "evidence": "docs/evidence/TL-STAGING-3233B86-2026-12-28.md",
-    "applicationSha": "3233b8631c0c9d4054a2cedb227c64e730fc418c",
-    "previousStagingVersion": "7e632189-9771-4607-8f11-18cfeb3c435b",
+    "evidence": "docs/evidence/TL-STAGING-6E9246F-2026-12-29.md",
+    "applicationSha": "6e9246f60fc4afda1bcfd45c7a58d2fa5e7fc227",
+    "previousStagingVersion": "b1c43608-901e-4985-b415-6aa38f1fa3a2",
     "automaticWorkersBuilds": "FAILED_LOG_ACCESS_403",
     "quality": "PASS",
     "publicStaging": "PASS_ON_REPEAT_INITIAL_SCRIPT_404_UNRESOLVED",
-    "twoOperatorsStaging": "BLOCKED_NO_QA_CREDENTIALS"
+    "twoOperatorsStaging": "VERIFIED_ON_C668F78_TEMPORARY_OPERATORS_REVOKED"
   },
   "issue47": {
     "historicalAsOf": "2026-11-06",
@@ -261,5 +261,5 @@
     "evidence": "docs/evidence/TL-ISSUE-47-S6-S8-STAGING-2026-11-06.md",
     "production": "NOT_AUTHORIZED"
   },
-  "resumePoint": "Staging at 3233b8631c0c9d4054a2cedb227c64e730fc418c. Validate two operators, physical WhatsApp, Google isolation, acceptance and pilot operations. Investigate automatic Workers Builds. Production remains blocked."
+  "resumePoint": "Staging at 6e9246f60fc4afda1bcfd45c7a58d2fa5e7fc227. Validate two operators, physical WhatsApp, Google isolation, acceptance and pilot operations. Investigate automatic Workers Builds. Production remains blocked."
 }
