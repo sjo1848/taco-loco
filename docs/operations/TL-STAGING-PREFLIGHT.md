@@ -32,9 +32,13 @@ Desde sesiones limpias, el control abre el menú, la cuenta pública y el login 
 
 Revisar los títulos repetidos con el responsable de catálogo. No eliminar productos ni pedidos durante el control. El script `qa:staging` tiene un alcance diferente y puede crear un pedido.
 
+## Estado del 29 de diciembre de 2026
+
+La [versión activa 6e9246f](../evidence/TL-STAGING-6E9246F-2026-12-29.md) incluye los cambios de menú, carrito, retorno de WhatsApp y panel. En un teléfono de prueba, volvé de WhatsApp sin enviar. Antes de recargar, comprobá que «Retomar mensaje en WhatsApp» recupera el mismo pedido. La dirección y el titular deben conservarse al alternar entre delivery y retiro, y quedar fuera del mensaje de retiro.
+
 ## Estado al cierre del 28 de diciembre de 2026
 
-La [versión activa a5a74b7](../evidence/TL-STAGING-A5A74B7-2026-12-28.md) corrige la hora de los pedidos. Confirmar el día y la hora de Argentina en el historial, el detalle y el seguimiento.
+La [versión anterior a5a74b7](../evidence/TL-STAGING-A5A74B7-2026-12-28.md) corrige la hora de los pedidos. Confirmar el día y la hora de Argentina en el historial, el detalle y el seguimiento.
 
 El [registro de activación de c668f78](../evidence/TL-STAGING-C668F78-2026-12-28.md) documenta el pedido controlado con dos sesiones independientes, la recuperación de la conexión y la desactivación de ambos administradores temporales. Quedó una sola ficha pública de Papas fritas. El catálogo tiene 26 fichas, 25 disponibles. Revisar los 54 pedidos recibidos antes de contar ventas del piloto.
 
