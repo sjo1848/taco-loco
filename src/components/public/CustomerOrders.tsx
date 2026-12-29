@@ -1,5 +1,6 @@
 "use client";
 
+import { formatCustomerOrderDate } from "@/modules/orders/order-time";
 import { useCallback, useEffect, useRef, useState } from "react";
 import Link from "next/link";
 import { z } from "zod";
@@ -185,7 +186,6 @@ async function loadOrderLists(signal: AbortSignal, pages: VisiblePages, validate
 }
 
 function formatPrice(amount: number) { return new Intl.NumberFormat("es-AR", { style: "currency", currency: "ARS", maximumFractionDigits: 0 }).format(amount); }
-function formatDate(value: string) { return new Intl.DateTimeFormat("es-AR", { dateStyle: "medium", timeStyle: "short" }).format(new Date(value)); }
 
 export function CustomerOrders() {
   const router = useRouter();
@@ -308,7 +308,7 @@ export function CustomerOrders() {
       <h2 id={`orders-${bucket}-title`}>{title}</h2>
       {page && page.orders.length === 0 && <p className="selection-help">{lists?.guestIncomplete ? "No pudimos comprobar todos tus pedidos." : empty}</p>}
       {page && <div className="customer-orders">{page.orders.map((order) => <article className={`customer-order-card customer-order-card--${bucket}`} key={order.orderCode}>
-        <header><div><h3>{order.orderCode}</h3><p className="selection-help"><time dateTime={order.createdAt}>{formatDate(order.createdAt)}</time> · {order.fulfillment === "DELIVERY" ? "Delivery" : "Retiro"}</p></div><span className="order-status">{order.title}</span></header>
+        <header><div><h3>{order.orderCode}</h3><p className="selection-help"><time dateTime={order.createdAt}>{formatCustomerOrderDate(order.createdAt)}</time> · {order.fulfillment === "DELIVERY" ? "Delivery" : "Retiro"}</p></div><span className="order-status">{order.title}</span></header>
         {bucket === "active" && <>
           <div>{order.lines.slice(0, 2).map((line, index) => <div key={`${line.name}-${index}`}>{line.quantity} × {line.name}</div>)}{order.lines.length > 2 && <div>+ {order.lines.length - 2} productos</div>}</div>
           <strong>{formatPrice(order.totalAmount)}</strong>
