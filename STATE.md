@@ -6,13 +6,18 @@ Status: MVP_PILOT_BLOCKED
 Active contract: Staging acceptance (#4, #12, #47, #62, #93)
 Brand visual candidate: `23c1a6622f0b91d3a0ca2a95b0585a01acaef27c` (historical validated baseline)
 Execution HEAD: resolve dynamically with `git rev-parse HEAD`.
-Code and QA candidate: `6e9246f60fc4afda1bcfd45c7a58d2fa5e7fc227`
+Code and QA candidate: `5d721608fd8d6a5aa510c14ede2bd76c17da0309`
 Frozen source: `sjo1848/taco-loco-foodtrack@a9a9e2c1c70d2a654f7d6b181bf2b18778b49f48`
 Production: `NOT_AUTHORIZED`
 
-## Staging · 2026-12-29
+## Storefront · 2026-12-29
 
-- [PR #124](https://github.com/sjo1848/taco-loco/pull/124) is integrated. Staging serves `6e9246f` at 100%. [Verification, initial script 404 and rollback](docs/evidence/TL-STAGING-6E9246F-2026-12-29.md).
+- [PR #126](https://github.com/sjo1848/taco-loco/pull/126) is integrated. Staging serves `5d72160` at 100%. [Visual regression, release checks and rollback](docs/evidence/TL-STAGING-5D72160-2026-12-29.md).
+- GitHub quality passed. Automatic Workers Builds failed. Read-only checks passed after transient asset 404s on activation. The cause is unconfirmed. Human acceptance and operational gates remain open.
+
+## Previous staging release · 2026-12-29
+
+- [PR #124](https://github.com/sjo1848/taco-loco/pull/124) is integrated. Staging previously served `6e9246f` at 100%. [Verification, initial script 404 and rollback](docs/evidence/TL-STAGING-6E9246F-2026-12-29.md).
 - GitHub quality passed on the same tree. The automatic Cloudflare preview failed. The verified Wrangler package was activated on staging only.
 - Physical WhatsApp return, operator acceptance, Google account isolation, historical 5xx, sustained load and pilot sign-off remain open. The entries below refer to earlier releases.
 

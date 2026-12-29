@@ -5,6 +5,25 @@ import { chromium, firefox } from "playwright";
 const base = "https://taco-loco-staging-20260913.sjo1848.workers.dev";
 const paths = ["/menu", "/cuenta", "/admin/login"];
 const report = [];
+const assetTypes = new Set(["script", "stylesheet", "font", "image"]);
+
+function assetName(url) {
+  const { pathname } = new URL(url);
+  return /^\/(?:_next\/static|brand|products)\/[a-z0-9_./~-]+\.(?:js|css|woff2|webp|png|jpe?g|svg|avif)$/i.test(pathname) ? pathname : "other";
+}
+
+async function checkStorefront(page) {
+  const hero = page.locator(".menu-hero img");
+  await hero.waitFor();
+  assert(await hero.evaluate(image => image.complete && image.naturalWidth > 0));
+  await page.waitForFunction(() => {
+    const loaded = [...document.fonts].filter(face => face.status === "loaded");
+    const poppins = loaded.filter(face => face.family.includes("Poppins"))
+      .map(face => face.weight === "normal" ? "400" : face.weight);
+    return loaded.some(face => face.family.includes("Bebas Neue")) &&
+      ["400", "600", "700"].every(weight => poppins.includes(weight));
+  });
+}
 for (const engine of [chromium, firefox]) {
   const browser = await engine.launch();
   try {
@@ -26,13 +45,9 @@ for (const engine of [chromium, firefox]) {
           }
           return route.continue();
         });
-        const assetName = url => {
-          const { pathname } = new URL(url);
-          return /^\/_next\/static\/[a-z0-9_./~-]+\.(js|css)$/i.test(pathname) ? pathname : "other";
-        };
         const pending = new Set();
         page.on("request", request => {
-          if (new URL(request.url()).origin === base && ["script", "stylesheet"].includes(request.resourceType())) {
+          if (new URL(request.url()).origin === base && assetTypes.has(request.resourceType())) {
             pending.add(request);
           }
         });
@@ -40,7 +55,7 @@ for (const engine of [chromium, firefox]) {
         page.on("pageerror", () => result.errors++);
         page.on("requestfailed", request => {
           pending.delete(request);
-          if (new URL(request.url()).origin === base && ["script", "stylesheet"].includes(request.resourceType())) {
+          if (new URL(request.url()).origin === base && assetTypes.has(request.resourceType())) {
             result.failed.push({ name: assetName(request.url()), status: "network" });
           }
         });
@@ -49,7 +64,7 @@ for (const engine of [chromium, firefox]) {
           const type = response.request().resourceType();
           if (type === "script") result.scripts++;
           if (type === "stylesheet") result.styles++;
-          if (response.status() >= 500 || (["script", "stylesheet"].includes(type) && response.status() >= 400)) {
+          if (response.status() >= 500 || (assetTypes.has(type) && response.status() >= 400)) {
             result.failed.push({ name: assetName(response.url()), status: response.status(), ray: response.headers()["cf-ray"] });
           }
         });
@@ -60,6 +75,8 @@ for (const engine of [chromium, firefox]) {
         result.cache = response.headers()["cf-cache-status"];
         await page.getByRole("heading").first().waitFor();
         if (path === "/menu") {
+          await checkStorefront(page);
+          result.brandLoaded = true;
           const cards = page.locator('section[id^="category-"] .product-card');
           await cards.first().waitFor();
           result.products = await cards.count();
@@ -80,6 +97,7 @@ for (const engine of [chromium, firefox]) {
       } catch (error) {
         result.pass = false;
         result.failure = error.name;
+        if (path === "/menu" && !result.brandLoaded) result.brandLoaded = false;
         process.exitCode = 1;
       } finally {
         await context.close();
