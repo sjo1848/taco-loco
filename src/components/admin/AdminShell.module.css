@@ -271,7 +271,7 @@
 @media(max-width:767px) {
   .shell :global(.queue-tabs) { position:sticky; top:56px; z-index:8; box-shadow:0 3px 8px #1226110d; }
   .shell :global(.order-ticket) { padding:14px; scroll-margin-top:124px; }
-  .shell :global(.order-ticket__footer) { display:grid; gap:10px; }
+  .shell :global(.order-ticket__footer) { display:grid; grid-template-columns:minmax(0,1fr); gap:10px; }
   .shell :global(.order-ticket__footer > strong) { display:flex; justify-content:space-between; align-items:center; }
   .shell :global(.order-ticket__actions) { width:100%; grid-template-columns:minmax(0,1fr); }
   .shell :global(.order-ticket__actions .admin-button) { width:100%; }

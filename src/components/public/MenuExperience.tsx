@@ -103,6 +103,7 @@ export function MenuExperience({ menu }: { menu: Menu }) {
 
   function changeCheckoutStep(step: "cart" | "details") {
     setCheckoutStep(step);
+    if (step === "details" && !needsOrderRecovery) setFeedbackMessage("");
     const sheet = dialogRef.current;
     sheet?.querySelector(".selection-sheet__scroll")?.scrollTo(0, 0);
     sheet?.querySelector<HTMLElement>("#summary-title")?.focus({ preventScroll: true });
