@@ -1,7 +1,7 @@
 import { weeklyScheduleSchema } from "@/modules/catalog/schemas";
 
 export type WeeklyScheduleEntry = { day: number; enabled: boolean; open: string; close: string };
-export type OperatingContext = { acceptingOrders: boolean; isOpen: boolean; status: "OPEN" | "PAUSED" | "CLOSED"; label: string; detail: string; weeklySchedule: WeeklyScheduleEntry[] };
+export type OperatingContext = { acceptingOrders: boolean; isOpen: boolean; status: "OPEN" | "PAUSED" | "CLOSED"; label: string; hasCustomMessage: boolean; detail: string; weeklySchedule: WeeklyScheduleEntry[] };
 
 export const defaultWeeklySchedule: WeeklyScheduleEntry[] = Array.from({ length: 7 }, (_, day) => ({ day, enabled: false, open: "18:00", close: "23:30" }));
 
@@ -42,7 +42,9 @@ export function getOperatingContext(settings: { acceptingOrders: boolean; status
   const withinSchedule = withinToday || withinPreviousOvernight;
   const isOpen = settings.acceptingOrders && (!hasAutomaticSchedule || withinSchedule);
   const status = !settings.acceptingOrders ? "PAUSED" : isOpen ? "OPEN" : "CLOSED";
-  const label = status === "OPEN" ? "Estamos tomando pedidos" : status === "PAUSED" ? "Pedidos pausados" : "Fuera de horario";
+  const closing = withinToday ? today?.close : withinPreviousOvernight ? previousDay?.close : undefined;
+  const label = status === "PAUSED" ? "Pedidos pausados" : status === "CLOSED" ? "Fuera de horario"
+    : closing ? `Abierto hasta las ${closing}` : "Estamos tomando pedidos";
   const detail = status === "OPEN" ? (settings.statusMessage || "Podés armar tu pedido y enviarlo por WhatsApp.") : status === "PAUSED" ? "No estamos tomando pedidos en este momento. Podés consultar el menú." : `No estamos tomando pedidos. ${nextOpening(weeklySchedule, local)}`;
-  return { acceptingOrders: settings.acceptingOrders, isOpen, status, label, detail, weeklySchedule };
+  return { acceptingOrders: settings.acceptingOrders, isOpen, status, label, hasCustomMessage: Boolean(isOpen && settings.statusMessage), detail, weeklySchedule };
 }

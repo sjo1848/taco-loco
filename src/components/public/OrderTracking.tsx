@@ -9,6 +9,21 @@ import { initialTrackingPollDelay, maxTrackingPollDelay, nextTrackingPollDelay }
 import { takeMessageReturn } from "./whatsapp-handoff";
 import { PublicShell } from "@/components/public/PublicShell";
 function formatPrice(amount: number) { return new Intl.NumberFormat("es-AR", { style: "currency", currency: "ARS", maximumFractionDigits: 0 }).format(amount); }
+const steps = ["Recibido", "Confirmado", "En cocina", "Listo", "Entregado"];
+const stepIndex: Partial<Record<PublicOrderTracking["currentStage"], number>> = {
+  WAITING_CONFIRMATION: 0, WAITING_PAYMENT_CONFIRMATION: 0, CONFIRMED: 1, PREPARING: 2, READY: 3, COMPLETED: 4,
+};
+
+function OrderProgress({ stage }: { stage: PublicOrderTracking["currentStage"] }) {
+  const current = stepIndex[stage];
+  if (current === undefined) return null;
+  return <ol className="order-progress" aria-label="Progreso del pedido">
+    {steps.map((step, i) => <li key={step} aria-current={current === i ? "step" : undefined} className={i < current ? "is-complete" : undefined}>
+      <span aria-hidden="true">{i < current || current === steps.length - 1 ? "✓" : i + 1}</span>{step}
+    </li>)}
+  </ol>;
+}
+
 export function OrderTracking({ initial, privateOrderId, children }: { initial: PublicOrderTracking; privateOrderId?: string; children?: React.ReactNode }) {
   const [tracking, setTracking] = useState(initial);
   const [messageHref, setMessageHref] = useState<string | null>(null);
@@ -106,8 +121,10 @@ export function OrderTracking({ initial, privateOrderId, children }: { initial: 
   if (checkingAccess) return <PublicShell><section className="public-panel"><h1>Seguimiento</h1><p role="status">{error ? "No pudimos verificar el acceso. Estamos reintentando…" : "Verificando acceso al pedido…"}</p></section></PublicShell>;
 
   return <PublicShell className="public-menu public-tracking" live="polite">
-    <section className="brand-pattern brand-pattern--hero tracking-hero"><div className="public-menu__content"><Link className="tracking-back" href="/pedidos"><span aria-hidden="true">‹</span> Volver a Pedidos</Link><p className="eyebrow">Taco Loco · Seguimiento</p><h1>Pedido {tracking.orderCode}</h1>
-      <section className={`tracking-current tracking-current--active${statusChanged ? " tracking-current--changed" : ""}`} aria-labelledby="tracking-current-title" aria-describedby="tracking-current-message"><p className="eyebrow">Estado actual</p><h2 id="tracking-current-title">{tracking.title}</h2><p id="tracking-current-message">{tracking.message}</p></section></div></section>
+    <section className="brand-pattern brand-pattern--hero tracking-hero"><div className="public-menu__content"><Link className="tracking-back" href="/pedidos"><span aria-hidden="true">‹</span> Volver a Pedidos</Link><h1>Pedido {tracking.orderCode}</h1>
+      <section className={`tracking-current tracking-current--active${statusChanged ? " tracking-current--changed" : ""}`} aria-labelledby="tracking-current-title" aria-describedby="tracking-current-message"><p className="eyebrow">Estado actual</p><h2 id="tracking-current-title">{tracking.title}</h2><p id="tracking-current-message">{tracking.message}</p></section>
+      <OrderProgress stage={tracking.currentStage} />
+    </div></section>
     <div className="public-menu__content">
       {!privateOrderId && messageHref && (tracking.currentStage === "WAITING_CONFIRMATION" || tracking.currentStage === "WAITING_PAYMENT_CONFIRMATION") &&
         <div className="tracking-resume">
