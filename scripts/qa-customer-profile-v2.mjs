@@ -187,7 +187,13 @@ try {
     await snapshot(page,width,"delivery");
     if(mode==="candidate" && width===390) {
       await page.setViewportSize({width,height:480});
-      await modal(page).getByRole("textbox",{name:"Titular de la transferencia",exact:true}).focus();
+      const holder=modal(page).getByRole("textbox",{name:"Titular de la transferencia",exact:true});
+      await holder.focus();
+      await page.waitForFunction(() => {
+        const field = document.activeElement?.getBoundingClientRect();
+        const footer = document.querySelector(".selection-sheet__footer")?.getBoundingClientRect();
+        return field && footer && field.top >= 0 && field.bottom <= footer.top && footer.bottom <= innerHeight + 1;
+      });
       const submit=await modal(page).getByRole("button",{name:polished ? "Continuar en WhatsApp" : "Enviar pedido",exact:true}).boundingBox();
       assert(submit && submit.y>=0 && submit.y+submit.height<=480);
       await page.setViewportSize({width,height:900});

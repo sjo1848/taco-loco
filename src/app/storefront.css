@@ -577,3 +577,7 @@
   [data-step=details] .checkout-handoff { font-size: .78rem; }
   [data-step=details] .checkout-delivery-fields > label { margin-top: 8px; gap: 4px; }
 }
+@media (max-height: 560px) {
+  [data-step=details] .checkout-stepper { display: none; }
+  [data-step=details] .checkout-options legend { margin-bottom: 3px; }
+}

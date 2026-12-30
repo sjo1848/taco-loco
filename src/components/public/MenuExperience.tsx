@@ -422,13 +422,25 @@ export function MenuExperience({ menu }: { menu: Menu }) {
       root.setProperty("--public-dialog-viewport", `${viewport.height}px`);
       root.setProperty("--public-dialog-top", `${viewport.offsetTop}px`);
     };
+    let frame = 0;
+    const fitKeyboard = () => {
+      updateViewport();
+      cancelAnimationFrame(frame);
+      frame = requestAnimationFrame(() => {
+        const field = document.activeElement;
+        if (field instanceof HTMLInputElement && field.closest(".checkout-details")) {
+          field.scrollIntoView({ block: "nearest", behavior: "instant" });
+        }
+      });
+    };
     document.body.style.overflow = "hidden";
     updateViewport();
-    viewport?.addEventListener("resize", updateViewport);
+    viewport?.addEventListener("resize", fitKeyboard);
     viewport?.addEventListener("scroll", updateViewport);
     return () => {
       document.body.style.overflow = previousOverflow;
-      viewport?.removeEventListener("resize", updateViewport);
+      cancelAnimationFrame(frame);
+      viewport?.removeEventListener("resize", fitKeyboard);
       viewport?.removeEventListener("scroll", updateViewport);
       root.removeProperty("--public-dialog-viewport");
       root.removeProperty("--public-dialog-top");
