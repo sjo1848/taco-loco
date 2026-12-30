@@ -331,10 +331,13 @@ try {
     await addTaco(page);
     await details(page);
     await page.getByRole("radio",{name:/Delivery/}).check();
-    await send(page).click();
+    assert(await send(page).isDisabled());
     await page.getByText("Completá la dirección y el titular de la transferencia.",{exact:true}).waitFor();
     await page.getByRole("textbox",{name:"Dirección",exact:true}).fill("Dirección sintética");
+    assert(await send(page).isDisabled());
+    await page.getByText("Completá el titular de la transferencia.", {exact:true}).waitFor();
     await page.getByRole("textbox",{name:"Titular de la transferencia",exact:true}).fill("Titular sintético");
+    assert(await send(page).isEnabled());
     await page.getByLabel("Referencia (opcional)").fill("Piso 2");
     for (let i=0;i<2;i++) {
       await page.getByRole("radio",{name:/Retiro/}).check();
@@ -379,6 +382,10 @@ try {
     await phone.getByRole("dialog").getByText("Salsa: Picante",{exact:false}).waitFor();
     await phone.getByRole("button",{name:"Continuar"}).click();
     await phone.getByRole("radio",{name:/Delivery/}).check();
+    assert(await send(phone).isDisabled());
+    const addressBox = await phone.getByRole("textbox",{name:"Dirección",exact:true}).boundingBox();
+    const footerBox = await phone.locator(".selection-sheet__footer").boundingBox();
+    assert(addressBox && footerBox && addressBox.y + addressBox.height <= footerBox.y);
     await phone.getByRole("textbox",{name:"Dirección",exact:true}).fill("Dirección sintética");
     await phone.getByRole("textbox",{name:"Titular de la transferencia",exact:true}).fill("Titular sintético");
     assert(await phone.getByText("Total estimado",{exact:true}).isVisible());

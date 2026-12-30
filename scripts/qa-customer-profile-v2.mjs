@@ -105,7 +105,7 @@ try {
       const banner = page.locator(".menu-hero img");
       await banner.evaluate(img => img.decode());
       assert(await banner.evaluate(img => img.naturalWidth > 0));
-      assert.equal(await taco.getByRole("link", {name:/Guardar QA Taco en favoritos/}).count(), 1);
+      assert.equal(await taco.getByRole("button", {name:/Guardar QA Taco en favoritos/}).count(), 1);
       await taco.getByText("Personalizable",{exact:true}).waitFor();
       assert.equal(await taco.locator(".availability").count(),0);
       assert.equal(await taco.getByText("Picante",{exact:false}).count(),0);
@@ -124,7 +124,7 @@ try {
         return getComputedStyle(el).backgroundColor;
       });
       assert.notEqual(await background(chosen), await background(other), "Selected salsa must be visually distinct");
-      await modal(page).getByText("Elegí la cantidad y las opciones de tu producto.",{exact:true}).waitFor();
+      await modal(page).getByText("Taco con salsa a elección",{exact:true}).waitFor();
       assert.equal(await modal(page).getByText("Paso 1 · Personalizá",{exact:true}).count(),0);
       const price = modal(page).getByText(/1[.\s]?200 c\/u/);
       await modal(page).getByRole("button",{name:"Agregar una unidad",exact:true}).click();
@@ -187,7 +187,13 @@ try {
     await snapshot(page,width,"delivery");
     if(mode==="candidate" && width===390) {
       await page.setViewportSize({width,height:480});
-      await modal(page).getByRole("textbox",{name:"Titular de la transferencia",exact:true}).focus();
+      const holder=modal(page).getByRole("textbox",{name:"Titular de la transferencia",exact:true});
+      await holder.focus();
+      await page.waitForFunction(() => {
+        const field = document.activeElement?.getBoundingClientRect();
+        const footer = document.querySelector(".selection-sheet__footer")?.getBoundingClientRect();
+        return field && footer && field.top >= 0 && field.bottom <= footer.top && footer.bottom <= innerHeight + 1;
+      });
       const submit=await modal(page).getByRole("button",{name:polished ? "Continuar en WhatsApp" : "Enviar pedido",exact:true}).boundingBox();
       assert(submit && submit.y>=0 && submit.y+submit.height<=480);
       await page.setViewportSize({width,height:900});
@@ -196,7 +202,7 @@ try {
     await visit(page,"/cuenta");
     await page.getByRole("heading",{name:mode === "baseline" ? "Tu cuenta, cuando quieras" : polished ? "Mi perfil" : "Mi cuenta",exact:true}).waitFor();
     if (polished) {
-      await page.getByText("Iniciá sesión para guardar tus pedidos vinculados, direcciones y favoritos.",{exact:true}).waitFor();
+      await page.getByText("Podés pedir sin crear una cuenta y seguir tus pedidos desde esta pestaña.",{exact:true}).waitFor();
       await page.getByRole("link",{name:"Seguir comprando",exact:true}).waitFor();
       await visit(page,"/pedidos");
       await page.getByRole("region",{name:"Historial",exact:true}).waitFor();

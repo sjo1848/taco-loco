@@ -390,7 +390,7 @@ fieldset.selection-lines, fieldset.checkout-details { border: 0; margin: 0; padd
 .public-page-header h1 { overflow-wrap: anywhere; }
 .public-page-header__back, .tracking-back { display: inline-flex; align-items: center; min-height: 44px; gap: 6px; text-decoration: underline; text-underline-offset: 3px; }
 .public-page-header__back { margin-bottom: 10px; }
-.public-frame .selection-overlay { top: var(--public-dialog-top, 0px); height: var(--public-dialog-viewport, 100dvh); bottom: auto; }
+.public-frame .selection-overlay { top: var(--public-dialog-top, 0px); height: min(100dvh, var(--public-dialog-viewport, 100dvh)); bottom: auto; }
 .selection-sheet--summary, .selection-sheet--product { display: flex; flex-direction: column; max-height: min(90%, 720px); padding: 0; overflow: hidden; }
 .selection-sheet__scroll { min-height: 0; overflow-y: auto; overscroll-behavior: contain; padding: 20px 16px 12px; }
 .selection-sheet__footer { flex: none; border-top: 1px solid var(--border); padding: 12px 16px calc(12px + env(safe-area-inset-bottom)); }

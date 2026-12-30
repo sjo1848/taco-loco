@@ -108,7 +108,8 @@ export function CustomerAccount() {
     {state === "error" && <section className={styles.panel}><h1>Mi perfil</h1><p className={styles.error} role="alert">No pudimos verificar tu sesión.</p><button className="button button--secondary" type="button" onClick={() => void loadSession()}>Reintentar</button></section>}
     {state === "visitor" || state === "authenticating" ? <section className={styles.panel} aria-labelledby="account-title">
       <p className="eyebrow">Taco Club</p><h1 id="account-title">Mi perfil</h1>
-      <p className={styles.muted}>Iniciá sesión para guardar tus pedidos vinculados, direcciones y favoritos.</p>
+      <p className={styles.muted}>Podés pedir sin crear una cuenta y seguir tus pedidos desde esta pestaña.</p>
+      <Link className="button" href="/pedidos">Ver mis pedidos</Link>
       <GoogleSignInButton onStatusChange={handleAuthStatus} onAuthenticated={handleAuthenticated} />
       {state === "authenticating" && <p role="status" aria-live="polite">Validando tu cuenta…</p>}
       {message && <p role="status">{message}</p>}

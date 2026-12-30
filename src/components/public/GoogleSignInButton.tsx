@@ -109,7 +109,7 @@ export function GoogleSignInButton({ onAuthenticated, onStatusChange }: { onAuth
     return () => { active = false; if (script) script.onload = null; if (renderedChallengeRef.current === challengeKey) { window.google?.accounts.id.cancel(); container.replaceChildren(); renderedChallengeRef.current = null; } };
   }, [config, onAuthenticated, onStatusChange, router]);
 
-  if (config && !config.enabled) return <p className="selection-help">El acceso con Google todavía no está habilitado.</p>;
+  if (config && !config.enabled) return <p className="selection-help">Para guardar favoritos y direcciones necesitás una cuenta. El ingreso con Google aún no está disponible.</p>;
   if (configError) return <div><p className="form-error" role="alert">No pudimos preparar el acceso con Google.</p><button className="admin-button admin-button--secondary" type="button" onClick={() => setConfigRetry((value) => value + 1)}>Reintentar acceso</button></div>;
-  return <div><div ref={containerRef} />{error && <p className="form-error" role="alert">{error}</p>}{!error && <p className="selection-help" role="status" aria-live="polite">{config ? "Elegí una cuenta Google para continuar." : "Preparando el acceso…"}</p>}</div>;
+  return <div><div ref={containerRef} />{error && <p className="form-error" role="alert">{error}</p>}{!error && <p className="selection-help" role="status" aria-live="polite">{config ? "Iniciá sesión con Google para guardar pedidos, direcciones y favoritos." : "Preparando el acceso…"}</p>}</div>;
 }

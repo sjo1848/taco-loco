@@ -259,3 +259,20 @@
   .shell :global(.admin-attention .inbox-tabs) { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); }
   .shell :global(.admin-attention .inbox-tabs button) { justify-content:space-between; padding:6px 10px; font-size:14px; white-space:normal; }
 }
+
+/* Keep the queue and the primary action easy to scan during service. */
+.shell :global(.queue-tabs button.is-active) { background:var(--admin-nav); color:#fff; }
+.shell :global(.order-ticket__top strong) { font-size:21px; font-variant-numeric:tabular-nums; }
+.shell :global(.order-ticket__top time) { font-weight:700; padding:5px 9px; border-radius:8px; background:#f3f5ee; color:#354b41; }
+.shell :global(.order-ticket__identity > div span) { color:var(--admin-primary); font-weight:700; }
+.shell :global(.order-ticket__lines > div) { font-size:17px; line-height:1.35; overflow-wrap:anywhere; }
+.shell :global(.order-ticket__lines small) { font-size:14px; color:#425749; }
+.shell :global(.order-ticket__actions .admin-button--primary) { min-height:48px; }
+@media(max-width:767px) {
+  .shell :global(.queue-tabs) { position:sticky; top:56px; z-index:8; box-shadow:0 3px 8px #1226110d; }
+  .shell :global(.order-ticket) { padding:14px; scroll-margin-top:124px; }
+  .shell :global(.order-ticket__footer) { display:grid; grid-template-columns:minmax(0,1fr); gap:10px; }
+  .shell :global(.order-ticket__footer > strong) { display:flex; justify-content:space-between; align-items:center; }
+  .shell :global(.order-ticket__actions) { width:100%; grid-template-columns:minmax(0,1fr); }
+  .shell :global(.order-ticket__actions .admin-button) { width:100%; }
+}
