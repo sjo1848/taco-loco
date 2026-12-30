@@ -227,6 +227,16 @@
 }
 .operating-status--closed strong { color: var(--action-red); }
 .operating-status--closed strong::before { background: currentColor; box-shadow: 0 0 0 4px #ffdfcf; }
+.menu-availability { min-width: 0; }
+.menu-hours { display: flex; align-items: flex-start; gap: 8px; margin-top: 6px; font-size: .8rem; line-height: 1.6; }
+.menu-hours svg { flex: none; margin-top: 2px; color: var(--green); }
+.menu-hours ul { display: flex; flex-wrap: wrap; gap: 4px 18px; padding: 0; margin: 0; list-style: none; }
+.menu-hours li { display: flex; flex-wrap: wrap; gap: 0 5px; font-variant-numeric: tabular-nums; }
+.menu-hours b { font-weight: 600; color: var(--green); }
+@media (max-width: 480px) {
+  .menu-hours { font-size: .75rem; }
+  .menu-hours ul { column-gap: 12px; }
+}
 .menu-search { position: relative; flex: none; width: min(40%, 355px); }
 .menu-search svg { position: absolute; left: 16px; top: 13px; color: var(--muted); }
 .menu-search input {
